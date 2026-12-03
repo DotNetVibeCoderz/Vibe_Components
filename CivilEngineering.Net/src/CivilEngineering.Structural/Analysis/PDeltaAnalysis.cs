@@ -53,7 +53,7 @@ public static class PDeltaAnalysis
     {
         options ??= new PDeltaOptions();
         analysis ??= AnalysisOptions.Default;
-        var cm = CompiledModel.Compile(model);
+        var cm = CompiledModel.Compile(model, analysis);
         var lv = new LoadVector(cm.NodeCount, cm.Members.Length);
         foreach (var (name, f) in combination.Factors)
         {

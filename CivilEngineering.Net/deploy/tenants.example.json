@@ -1,0 +1,4 @@
+[
+  { "id": "acme", "apiKey": "change-me-acme", "maxConcurrentTasks": 8, "maxActiveJobs": 4 },
+  { "id": "demo", "apiKeySha256": "c48a01f49fd0f2cc404bc3cbbc80e91457a3d41bb429a695243de4c61794155c", "maxConcurrentTasks": 2, "taskQuota": 10000 }
+]

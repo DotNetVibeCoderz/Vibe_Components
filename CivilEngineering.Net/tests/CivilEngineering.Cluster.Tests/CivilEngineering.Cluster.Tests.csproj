@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- The HTTP round-trip tests host the real ClusterHost on a localhost port. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CivilEngineering.Cluster\CivilEngineering.Cluster.csproj" />
+    <ProjectReference Include="..\..\tools\CivilEngineering.ClusterHost\CivilEngineering.ClusterHost.csproj" />
+  </ItemGroup>
+</Project>

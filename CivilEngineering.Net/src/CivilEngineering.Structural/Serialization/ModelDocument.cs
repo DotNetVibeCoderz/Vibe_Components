@@ -29,6 +29,14 @@ public sealed class ModelDocument
     public AutoCombinationDocument? AutoCombinations { get; set; }
     /// <summary>Additional nodal masses.</summary>
     public List<NodalMassDocument> Masses { get; set; } = [];
+    /// <summary>Four-node shells (0.2; omitted when empty).</summary>
+    public List<ShellDocument>? Shells { get; set; }
+    /// <summary>Uniform shell pressures (0.2).</summary>
+    public List<ShellLoadDocument>? ShellLoads { get; set; }
+    /// <summary>Rigid floor diaphragms (0.2).</summary>
+    public List<DiaphragmDocument>? Diaphragms { get; set; }
+    /// <summary>Plastic hinges for pushover analysis (0.2).</summary>
+    public List<HingeDocument>? Hinges { get; set; }
 }
 
 /// <summary>Material entry. <c>type</c>: steel | concrete | elastic. Steel may give <c>grade</c> ("BJ 41", "A992").</summary>
@@ -236,6 +244,51 @@ public sealed class DiagramDocument
     public double[] Mz { get; set; } = [];
     public double[] Uy { get; set; } = [];
     public double[] Uz { get; set; } = [];
+}
+
+/// <summary>Shell entry: four corner nodes (counter-clockwise about the local z axis), material and thickness (m).</summary>
+public sealed class ShellDocument
+{
+    public string Name { get; set; } = "";
+    /// <summary>Corner node names (4).</summary>
+    public string[] Nodes { get; set; } = [];
+    public string Material { get; set; } = "";
+    /// <summary>Thickness (m).</summary>
+    public double Thickness { get; set; }
+}
+
+/// <summary>Uniform pressure on a shell (N/m²); direction LocalZ (normal, default) or GlobalX/Y/Z.</summary>
+public sealed class ShellLoadDocument
+{
+    public string Case { get; set; } = "";
+    public string Shell { get; set; } = "";
+    /// <summary>Pressure (N/m²).</summary>
+    public double Pressure { get; set; }
+    public string? Direction { get; set; }
+}
+
+/// <summary>Rigid diaphragm: its nodes move rigidly in the XY plane.</summary>
+public sealed class DiaphragmDocument
+{
+    public string Name { get; set; } = "";
+    public string[] Nodes { get; set; } = [];
+}
+
+/// <summary>
+/// Plastic hinge: member, end (i, j, both), axis (major, minor), yield moment My (N·m), optional Mc/My, a, io, ls, cp (rad).
+/// </summary>
+public sealed class HingeDocument
+{
+    public string Member { get; set; } = "";
+    public string? End { get; set; }
+    public string? Axis { get; set; }
+    /// <summary>Yield moment (N·m).</summary>
+    public double My { get; set; }
+    public double? McMy { get; set; }
+    public double? A { get; set; }
+    public double? Io { get; set; }
+    public double? Ls { get; set; }
+    public double? Cp { get; set; }
 }
 
 /// <summary>Source-generated (AOT-safe) serializer context.</summary>

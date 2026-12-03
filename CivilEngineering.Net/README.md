@@ -36,21 +36,23 @@ Console.WriteLine($"{ClashDetector.Detect(office).HardCount} hard clash");
 
 ## Packages
 
-Every package is named `CivilEngineering.<Module>`. The libraries use only the .NET base class library.
+Every package is named `CivilEngineering.<Module>`. The core libraries use only the .NET base class library; the `Integrations.*` adapters bring in their ecosystems' packages.
 
 | Module | Contents |
 |---|---|
 | [`Core`, `Geometry`](docs/en/core-geometry.md) | Dimension-checked units (SI, kgf, imperial), dense and sparse algebra, NURBS, Delaunay/Voronoi, meshes |
-| [`BIM`](docs/en/bim.md) | IFC2x3/IFC4/IFC4x3 read and write, queries, clash detection, quantity takeoff, glTF and 3D Tiles |
+| [`BIM`](docs/en/bim.md) | IFC2x3/IFC4/IFC4x3 read and write, openings cut by mesh CSG, queries, clash detection, net and gross quantity takeoff, glTF and 3D Tiles |
 | [`CAD`, `Visualization`](docs/en/cad-visualization.md) | DXF, glTF/GLB, Three.js, SVG charts and drawings, colour maps |
 | [`GIS`](docs/en/gis.md) | UTM, TM-3 and Web Mercator, GeoJSON, DEM analysis, contours, NDVI, LAS point clouds |
-| [`Structural`](docs/en/structural.md) | 3D frame FEM, P-Delta, modal, response spectrum (SNI 1726), concrete (SNI 2847) and steel (SNI 1729, EC3) checks |
+| [`Structural`](docs/en/structural.md) | 3D frame and shell FEM, Timoshenko beams, rigid diaphragms, P-Delta, modal, response spectrum (SNI 1726), pushover with the N2 method, concrete (SNI 2847) and steel (SNI 1729, EC3) checks |
 | [`Hydrology`](docs/en/hydrology.md) | Rainfall frequency, IDF, rational, SCS, Nakayasu, watersheds, 2D flood, FAO-56 and KP-01 irrigation |
 | [`Environment`](docs/en/environment.md) | Sun path, shadows, daylight, OTTV (SNI 6389), thermal zone, wind, GREENSHIP/LEED/BREEAM |
 | [`Transport`](docs/en/transport.md) | Alignments, earthwork, AASHTO 93, PKJI 2014, Webster, traffic simulation and assignment |
 | [`DigitalTwin`](docs/en/digital-twin.md) | DTDL twins, MQTT 3.1.1, alerts, natural frequencies, rainflow fatigue |
 | [`AI`, `Agents`](docs/en/ai-agents.md) | Claude, OpenAI-compatible, Azure OpenAI, Gemini and Ollama; tool calling, offline RAG, seven engineering agents |
-| [`Rust.Native`](docs/en/native.md) | Sparse solver, terrain and point-cloud kernels in Rust, with a managed fallback |
+| [`Rust.Native`](docs/en/native.md) | Sparse solver, terrain and point-cloud kernels in Rust; GPU (wgpu) solvers for FEM and wind; managed fallback |
+| [`Cluster`](docs/en/cluster.md) | Distributed simulation: load-case fan-out, Monte Carlo floods, sweeps; multi-tenant coordinator with Docker and Kubernetes files |
+| [`Integrations.*`](docs/en/integrations.md) | NetTopologySuite, Semantic Kernel/MEAI, MQTTnet, SQLite/PostGIS/DuckDB, Azure Digital Twins and Event Hubs, GeoPandas.Net |
 
 ## CLI, MCP, templates
 
@@ -72,7 +74,7 @@ claude mcp add cenet -- cenet mcp
 
 ## Gallery
 
-38 samples with editable inputs and the C# that produced each result, in English and Indonesian. [More about the gallery](docs/en/gallery.md).
+43 samples with editable inputs and the C# that produced each result, in English and Indonesian. [More about the gallery](docs/en/gallery.md).
 
 ```bash
 dotnet run -c Release --project gallery/CivilEngineering.Gallery.Web        # Blazor + Three.js
@@ -83,6 +85,7 @@ dotnet run -c Release --project gallery/CivilEngineering.Gallery.Desktop    # Av
 |---|---|
 | ![IFC](docs/screenshots/web-ifc-viewer.png) | ![Structure](docs/screenshots/web-portal-frame.png) |
 | ![Flood](docs/screenshots/web-flood.png) | ![Twin](docs/screenshots/web-bridge-twin-dark.png) |
+| ![Smart district](docs/screenshots/web-smart-district.png) | ![Pushover](docs/screenshots/web-pushover.png) |
 | ![Desktop gallery](docs/screenshots/desktop-ifc-viewer.png) | ![Desktop gallery](docs/screenshots/desktop-watershed-id-dark.png) |
 
 ## Build from source

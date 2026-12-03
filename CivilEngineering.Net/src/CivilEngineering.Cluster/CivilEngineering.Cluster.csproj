@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Distributed simulation for CivilEngineering.Net: job model, scenario partitioning (load cases, Monte Carlo floods, parameter sweeps), coordinator and worker protocol, multi-tenant quotas.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Structural\CivilEngineering.Structural.csproj" />
+    <ProjectReference Include="..\CivilEngineering.Hydrology\CivilEngineering.Hydrology.csproj" />
+  </ItemGroup>
+</Project>

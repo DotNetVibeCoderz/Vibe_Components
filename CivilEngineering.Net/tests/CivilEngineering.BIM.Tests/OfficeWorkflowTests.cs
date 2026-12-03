@@ -101,9 +101,17 @@ public class OfficeWorkflowTests
         Assert.Equal(4 * 18.4 * 14.4, slabs.Area, 6);
         var walls = qto.ByType().Single(g => g.Key == "IfcWall");
         Assert.Equal(30, walls.Count);
+        // Walls without openings use the written base quantities. The first wall hosts a window: its file only has
+        // gross quantities, so the net values are measured on the voided geometry (0.1.0 reported the gross values).
+        var plainWall = qto.Items.First(i => i.IfcType == "IfcWall" && Office.Value.GetElement(i.ElementId)!.OpeningIds.Count == 0);
+        Assert.Equal(QuantitySource.ElementQuantity, plainWall.Source);
+        Assert.Equal(AreaKind.SideArea, plainWall.AreaKind);
+        Assert.Equal(plainWall.Volume!.Value, plainWall.GrossVolume!.Value, 9);
         var wallItem = qto.Items.First(i => i.IfcType == "IfcWall");
-        Assert.Equal(QuantitySource.ElementQuantity, wallItem.Source);
-        Assert.Equal(AreaKind.SideArea, wallItem.AreaKind);
+        Assert.Equal(QuantitySource.Geometry, wallItem.Source);
+        Assert.Equal(wallItem.GrossVolume!.Value - 2.0 * 1.4 * 0.25, wallItem.Volume!.Value, 6);   // 2.0 x 1.4 m window
+        Assert.Equal(wallItem.GrossArea!.Value - 2.0 * 1.4, wallItem.Area!.Value, 6);
+        Assert.Equal(walls.GrossVolume - 3 * 2.0 * 1.4 * 0.25, walls.Volume, 6);
 
         // Geometry-only takeoff agrees with the written base quantities.
         var geo = QuantityTakeoff.Compute(Office.Value, Geo.Value, preferIfcQuantities: false);
@@ -137,9 +145,11 @@ public class OfficeWorkflowTests
         Assert.Equal(2, json.RootElement.GetProperty("clashes").GetArrayLength());
         Assert.Equal(2, report.Summary().Sum(s => s.Count));
 
-        // Without skipping hosted elements, the windows clash with their walls.
+        // Openings are now cut from the walls (CSG), so even without skipping hosted elements the windows sit in
+        // their openings without clashing; only the deliberate duct-beam clash remains (0.1.0 reported 1 + 3).
         var noSkip = ClashDetector.Detect(Geo.Value, new ClashOptions { SkipHostedElements = false });
-        Assert.Equal(1 + 3, noSkip.HardCount);
+        Assert.Equal(1, noSkip.HardCount);
+        Assert.Contains(noSkip.Clashes, c => (c.A.Name + c.B.Name).Contains("clash", StringComparison.Ordinal));
 
         // A rule set limited to walls never reports the duct clash.
         var wallsOnly = ClashDetector.Detect(Geo.Value, new ClashOptions { Rules = [new ClashRule("walls", "IfcWall", "*")] });
@@ -234,8 +244,12 @@ public class OfficeWorkflowTests
         var g = IfcGeometryExtractor.ExtractModel(m);
         Assert.DoesNotContain(g.Issues, i => i.Kind is GeometryIssueKind.Error or GeometryIssueKind.Unsupported);
         var wg = g.Elements.Single(e => e.Element.IsA("IfcWall"));
-        Assert.Equal(5 * 0.2 * 3, wg.Mesh.Volume, 9);
-        Assert.Contains(wg.Issues, i => i.Kind == GeometryIssueKind.OpeningsNotSubtracted);
+        // The 0.9 x 2.1 m door opening is now cut from the wall (net); the unvoided body stays as GrossMesh.
+        Assert.Equal(5 * 0.2 * 3 - 0.9 * 2.1 * 0.2, wg.Mesh.Volume, 9);
+        Assert.Equal(5 * 0.2 * 3, wg.GrossMesh.Volume, 9);
+        Assert.Equal(1, wg.SubtractedOpenings);
+        Assert.True(wg.Mesh.IsClosed);
+        Assert.DoesNotContain(wg.Issues, i => i.Kind == GeometryIssueKind.OpeningsNotSubtracted);
         var slab = g.Elements.Single(e => e.Element.IsA("IfcSlab"));
         Assert.Equal((100 - 4) * 0.25, slab.Mesh.Volume, 9);
         var member = g.Elements.Single(e => e.Element.IsA("IfcMember"));

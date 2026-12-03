@@ -1,8 +1,8 @@
 [package]
 name = "cenet_native"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
-description = "Native kernels for CivilEngineering.Net: sparse SPD solver (RCM + skyline Cholesky), DEM slope/hillshade, point-cloud voxel downsampling."
+description = "Native kernels for CivilEngineering.Net: sparse SPD solver (RCM + skyline Cholesky), DEM slope/hillshade, point-cloud voxel downsampling, and optional wgpu compute kernels (GPU PCG, D2Q9 lattice Boltzmann)."
 license = "MIT"
 publish = false
 
@@ -10,8 +10,16 @@ publish = false
 name = "cenet_native"
 crate-type = ["cdylib", "rlib"]
 
-# std-only on purpose: no network access is needed to build, and the C ABI stays small.
+[features]
+# The CPU kernels are std-only. `gpu` adds wgpu compute shaders (Vulkan, Metal, DX12). Without the
+# feature the GPU entry points still exist and report STATUS_GPU_UNAVAILABLE.
+default = []
+gpu = ["dep:wgpu", "dep:pollster", "dep:bytemuck"]
+
 [dependencies]
+wgpu = { version = "30", optional = true, default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "metal", "vulkan"] }
+pollster = { version = "1", optional = true }
+bytemuck = { version = "1", optional = true }
 
 [profile.release]
 opt-level = 3

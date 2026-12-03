@@ -75,6 +75,19 @@ File.WriteAllText("slab.obj", solid.ToObj("slab"));
 File.WriteAllBytes("slab.stl", solid.ToStlBinary());
 ```
 
+Boolean operations (`MeshBoolean`) work on closed solids. They use BSP trees with a tolerance, by default 10 µm, and return closed, outward-oriented meshes:
+
+```csharp
+Mesh wall = MeshBuilder.Box(new Vec3(0, 0, 0), new Vec3(5, 0.2, 3));
+Mesh door = MeshBuilder.Box(new Vec3(1, -0.1, 0), new Vec3(0.9, 0.4, 2.1));
+Mesh sleeve = MeshBuilder.Cylinder(0.05, 1).Transform(Mat4.Translation(new Vec3(3.5, 0.1, -0.5)));
+Mesh cut = wall.Subtract(door).Subtract(MeshBuilder.Box(new Vec3(3, -1, 2), new Vec3(1, 2, 2)));
+Console.WriteLine($"Net wall {cut.Volume:F3} m3, closed: {cut.IsClosed}");
+Console.WriteLine($"Union {wall.Union(sleeve).Volume:F3} m3, intersection {wall.Intersect(sleeve).Volume:F4} m3");
+```
+
+Faces that lie in the same plane, such as an opening flush with both faces of a wall, are handled through the tolerance. Afterwards vertices are welded and T-junctions repaired, so `IsClosed` holds on the result. Operands whose bounding boxes do not overlap skip the tree entirely.
+
 ## Curves
 
 ```csharp
@@ -120,13 +133,13 @@ Console.WriteLine(tree.Nearest(new Vec3(90, 70, 13)));
 | `Vec2`, `Vec3`, `Mat4`, `Angle` | Double-precision geometry values |
 | `DenseMatrix`, `SparseMatrix`, `LinearSolvers`, `EigenSolvers` | Numerical linear algebra |
 | `Polygon2`, `Polyline3`, `BoundingBox2`, `BoundingBox3`, `Plane`, `Ray3` | Primitives |
-| `Mesh`, `MeshBuilder` | Triangle meshes, primitive solids, OBJ and STL |
+| `Mesh`, `MeshBuilder`, `MeshBoolean` | Triangle meshes, primitive solids, CSG (union, subtract, intersect), OBJ and STL |
 | `DelaunayTriangulation`, `Voronoi`, `ConvexHull`, `EarClipping` | Triangulation and subdivision |
 | `KdTree3`, `BoundingVolumeHierarchy<T>` | Nearest-neighbour and overlap queries |
 
 ## Limitations
 
-- There are no NURBS surfaces and no boolean operations on solids.
+- There are no NURBS surfaces. `MeshBoolean` needs closed, consistently oriented inputs. Open or self-intersecting meshes give undefined results. Its cost grows with the number of faces cut, so subtract openings per element rather than across a whole model.
 - `Polygon2` expects simple rings. Self-intersecting rings are not repaired.
 - Ear clipping is O(n²). It suits footprints and slabs, not outlines with many thousands of vertices.
 - `LinearSolvers.SolveConjugateGradient` needs a symmetric positive-definite matrix. For repeated solves with the same matrix use `SparseSpdFactor` from [Native kernels](native.md).

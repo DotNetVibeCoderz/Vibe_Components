@@ -28,14 +28,14 @@ Paket rilis dibuat oleh workflow CI. Workflow membangun crate untuk win-x64, lin
 Periksa isinya sebelum mengirim:
 
 ```bash
-unzip -l artifacts/packages/CivilEngineering.Rust.Native.0.1.0.nupkg
+unzip -l artifacts/packages/CivilEngineering.Rust.Native.0.2.0.nupkg
 ```
 
 ## Memakai paket secara lokal
 
 ```bash
 dotnet nuget add source /full/path/to/CivilEngineering.Net/artifacts/packages --name cenet-local
-dotnet add package CivilEngineering.Structural --version 0.1.0
+dotnet add package CivilEngineering.Structural --version 0.2.0
 ```
 
 NuGet menyimpan cache paket per versi. Setelah membuat ulang paket dengan versi yang sama, hapus salinan lama dari cache global (`~/.nuget/packages/civilengineering.*`), kalau tidak build lama yang tetap dipakai. `dotnet nuget remove source cenet-local` menghapus source tadi.
@@ -45,8 +45,8 @@ NuGet menyimpan cache paket per versi. Setelah membuat ulang paket dengan versi 
 Push tag di repositori `Vibe_Components`. Workflow akan build, test, pack, lalu mengirim paket ke nuget.org dengan secret repositori `NUGET_API_KEY`.
 
 ```bash
-git tag civilengineering-net-v0.1.0
-git push origin civilengineering-net-v0.1.0
+git tag civilengineering-net-v0.2.0
+git push origin civilengineering-net-v0.2.0
 ```
 
 ## Mengirim manual

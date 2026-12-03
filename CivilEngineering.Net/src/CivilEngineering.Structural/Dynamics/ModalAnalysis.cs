@@ -113,12 +113,10 @@ public static class ModalAnalysis
     {
         options ??= new ModalOptions();
         var analysis = options.Analysis ?? AnalysisOptions.Default;
-        var cm = CompiledModel.Compile(model);
+        var cm = CompiledModel.Compile(model, analysis);
         var mass = AssembleMass(cm, options);
-        using var sys = StiffnessSystem.Build(cm, analysis);
-        int n = sys.EquationCount;
-        var m = new double[n];
-        for (int g = 0; g < cm.DofCount; g++) if (sys.Equation[g] >= 0) m[sys.Equation[g]] = mass[g];
+        using var sys = StiffnessSystem.Build(cm, analysis, mass: mass);
+        var m = sys.EquationMass(mass);
         int nMass = 0;
         foreach (double v in m) if (v > 0) nMass++;
         if (nMass == 0) throw new InvalidOperationException("The model has no mass on its free DOFs: give members a density, add nodal masses or mass load cases.");
@@ -131,7 +129,7 @@ public static class ModalAnalysis
 
         Vec3 total = Vec3.Zero;
         for (int g = 0; g < cm.DofCount; g++)
-            if (sys.Equation[g] >= 0 && g % 6 < 3)
+            if (sys.IsActive(g) && g % 6 < 3)
                 total += (g % 6) switch { 0 => new Vec3(mass[g], 0, 0), 1 => new Vec3(0, mass[g], 0), _ => new Vec3(0, 0, mass[g]) };
 
         var list = new List<Mode>(modes);
@@ -139,8 +137,7 @@ public static class ModalAnalysis
         {
             double lambda = eig.Lambda[k];
             if (lambda <= 0) throw new StructuralInstabilityException($"Mode {k + 1} has a non-positive eigenvalue: the structure is unstable.");
-            var full = new double[cm.DofCount];
-            for (int g = 0; g < full.Length; g++) if (sys.Equation[g] >= 0) full[g] = eig.Phi[k][sys.Equation[g]];
+            var full = sys.Expand(eig.Phi[k]);
             // Sign convention: largest translation positive.
             int imax = 0;
             for (int g = 0; g < full.Length; g++) if (g % 6 < 3 && Math.Abs(full[g]) > Math.Abs(full[imax])) imax = g;
@@ -149,7 +146,7 @@ public static class ModalAnalysis
             for (int g = 0; g < full.Length; g++)
             {
                 double mv = mass[g] * full[g];
-                if (sys.Equation[g] < 0) continue;
+                if (!sys.IsActive(g)) continue;
                 switch (g % 6) { case 0: gx += mv; break; case 1: gy += mv; break; case 2: gz += mv; break; }
             }
             var gamma = new Vec3(gx, gy, gz);
@@ -169,6 +166,13 @@ public static class ModalAnalysis
                 double half = 0.5 * mem.Material.Density * mem.Section.A * mem.Length;
                 for (int d = 0; d < 3; d++) { mass[mem.I * 6 + d] += half; mass[mem.J * 6 + d] += half; }
             }
+        if (options.IncludeSelfMass)
+            foreach (var sh in cm.Shells)
+                for (int i = 0; i < 4; i++)
+                {
+                    double mi = sh.Material.Density * sh.Thickness * sh.Element.NodalAreas[i];
+                    for (int d = 0; d < 3; d++) mass[sh.Nodes[i] * 6 + d] += mi;
+                }
         foreach (var nm in cm.Model.NodalMasses)
         {
             int i = cm.Model.NodeIndex(nm.Node);

@@ -83,6 +83,21 @@ public static class StructuralModelJson
                 m.AddCodeCombinations(new CombinationOptions(auto.Sds, auto.Redundancy, auto.ReducedLiveLoadFactor, auto.OrthogonalSeismic, auto.IncludeService));
             }
             foreach (var x in doc.Masses) m.AddNodalMass(x.Node, x.Mass, x.RotationalInertia);
+            foreach (var x in doc.Shells ?? [])
+            {
+                if (x.Nodes.Length != 4) throw new FormatException($"Shell '{x.Name}' needs four nodes.");
+                m.AddShell(x.Name, x.Nodes[0], x.Nodes[1], x.Nodes[2], x.Nodes[3], x.Material, x.Thickness);
+            }
+            foreach (var x in doc.ShellLoads ?? [])
+                m.AddShellPressure(x.Case, x.Shell, x.Pressure, ParseEnum<LoadDirection>(x.Direction ?? "LocalZ", $"pressure on shell '{x.Shell}'"));
+            foreach (var x in doc.Diaphragms ?? []) m.AddRigidDiaphragm(x.Name, x.Nodes);
+            foreach (var x in doc.Hinges ?? [])
+            {
+                double inf = double.PositiveInfinity;
+                m.AddHinge(new PlasticHinge(x.Member, ParseEnum<HingeEnd>(x.End ?? "both", $"hinge on '{x.Member}'"),
+                    ParseEnum<HingeAxis>(x.Axis ?? "major", $"hinge on '{x.Member}'"),
+                    new HingeBackbone(x.My, x.McMy ?? 1, x.A ?? inf, x.Io ?? inf, x.Ls ?? inf, x.Cp ?? inf)));
+            }
         }
         catch (Exception ex) when (ex is ArgumentException or KeyNotFoundException)
         {
@@ -161,6 +176,23 @@ public static class StructuralModelJson
                 Name = c.Name, Factors = new Dictionary<string, double>(c.Factors), Kind = c.Kind == CombinationKind.Service ? "service" : null,
             });
         foreach (var nm in model.NodalMasses) doc.Masses.Add(new NodalMassDocument { Node = nm.Node, Mass = nm.Mass, RotationalInertia = nm.RotationalInertia });
+        if (model.Shells.Count > 0)
+            doc.Shells = model.Shells.Select(s => new ShellDocument { Name = s.Name, Nodes = [.. s.Nodes], Material = s.Material, Thickness = s.Thickness }).ToList();
+        var shellLoads = model.Loads.OfType<ShellPressureLoad>().ToList();
+        if (shellLoads.Count > 0)
+            doc.ShellLoads = shellLoads.Select(s => new ShellLoadDocument
+            {
+                Case = s.LoadCase, Shell = s.Shell, Pressure = s.Pressure, Direction = s.Direction == LoadDirection.LocalZ ? null : s.Direction.ToString(),
+            }).ToList();
+        if (model.Diaphragms.Count > 0)
+            doc.Diaphragms = model.Diaphragms.Select(d => new DiaphragmDocument { Name = d.Name, Nodes = [.. d.Nodes] }).ToList();
+        if (model.Hinges.Count > 0)
+            doc.Hinges = model.Hinges.Select(h => new HingeDocument
+            {
+                Member = h.Member, End = h.End.ToString().ToLowerInvariant(), Axis = h.Axis.ToString().ToLowerInvariant(), My = h.Backbone.YieldMoment,
+                McMy = h.Backbone.CappingMomentRatio == 1 ? null : h.Backbone.CappingMomentRatio,
+                A = Finite(h.Backbone.A), Io = Finite(h.Backbone.ImmediateOccupancy), Ls = Finite(h.Backbone.LifeSafety), Cp = Finite(h.Backbone.CollapsePrevention),
+            }).ToList();
         return doc;
     }
 
@@ -277,6 +309,8 @@ public static class StructuralModelJson
             _ => throw new FormatException($"Unknown member load kind '{x.Kind}' (uniform, trapezoidal, point, moment, torque)."),
         };
     }
+
+    private static double? Finite(double v) => double.IsFinite(v) ? v : null;
 
     private static T ParseEnum<T>(string text, string context) where T : struct, Enum =>
         Enum.TryParse<T>(text.Replace("-", "", StringComparison.Ordinal).Replace("_", "", StringComparison.Ordinal), true, out var v)

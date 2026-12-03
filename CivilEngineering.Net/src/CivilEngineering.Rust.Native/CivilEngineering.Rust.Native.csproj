@@ -10,6 +10,8 @@
     Rust native library (native/cenet_native).
     * When cargo is on PATH, `cargo build -(-)release` runs before Build. The target is incremental
       (Inputs = *.rs + Cargo.toml, Outputs = the library), so unchanged sources cost nothing.
+    * Cargo features come from CenetRustFeatures (default "gpu": wgpu compute kernels, which need the
+      crates.io dependencies). -p:CenetRustFeatures= builds the dependency-free CPU-only library.
     * Skip it with -p:SkipRustBuild=true. Without cargo the build still succeeds and every API
       uses its managed fallback.
     * The produced library is copied to the output directory (and, through project references,
@@ -18,6 +20,8 @@
   <PropertyGroup>
     <RustCrateDir>$([MSBuild]::NormalizeDirectory('$(RepoRoot)', 'native', 'cenet_native'))</RustCrateDir>
     <RustManifest>$(RustCrateDir)Cargo.toml</RustManifest>
+    <CenetRustFeatures>gpu</CenetRustFeatures>
+    <_CenetCargoFeatureArgs Condition="'$(CenetRustFeatures)' != ''"> --features &quot;$(CenetRustFeatures)&quot;</_CenetCargoFeatureArgs>
     <RustLibFileName Condition="$([MSBuild]::IsOSPlatform('Windows'))">cenet_native.dll</RustLibFileName>
     <RustLibFileName Condition="'$(RustLibFileName)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">libcenet_native.dylib</RustLibFileName>
     <RustLibFileName Condition="'$(RustLibFileName)' == ''">libcenet_native.so</RustLibFileName>
@@ -28,7 +32,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <RustSource Include="$(RustCrateDir)src\**\*.rs" />
+    <RustSource Include="$(RustCrateDir)src\**\*.rs;$(RustCrateDir)src\**\*.wgsl" />
     <RustSource Include="$(RustManifest)" />
     <None Include="$(RustCrateDir)src\**\*.rs;$(RustManifest)" Link="native\%(RecursiveDir)%(Filename)%(Extension)" Pack="false" />
   </ItemGroup>
@@ -54,7 +58,7 @@
           Inputs="@(RustSource)" Outputs="$(RustLibPath)">
     <Message Importance="high" Condition="'$(_CenetCargoExitCode)' != '0'"
              Text="cenet_native: cargo was not found, building without the Rust library (managed fallback will be used)." />
-    <Exec Condition="'$(_CenetCargoExitCode)' == '0'" Command="cargo build --release --manifest-path &quot;$(RustManifest)&quot;" />
+    <Exec Condition="'$(_CenetCargoExitCode)' == '0'" Command="cargo build --release --manifest-path &quot;$(RustManifest)&quot;$(_CenetCargoFeatureArgs)" />
     <!-- cargo leaves the file untouched when nothing changed; touch keeps the incremental check satisfied. -->
     <Touch Condition="'$(_CenetCargoExitCode)' == '0' and Exists('$(RustLibPath)')" Files="$(RustLibPath)" />
   </Target>

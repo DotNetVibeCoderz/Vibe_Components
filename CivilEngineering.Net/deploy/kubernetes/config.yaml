@@ -1,0 +1,29 @@
+# Settings shared by the coordinator and the workers.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cenet-cluster-config
+  namespace: cenet-cluster
+data:
+  CENET_CLUSTER_PORT: "8080"
+  CENET_CLUSTER_LEASE_SECONDS: "30"
+  CENET_CLUSTER_MAX_ATTEMPTS: "3"
+  CENET_CLUSTER_COORDINATOR_URL: "http://cenet-coordinator:8080"
+  CENET_CLUSTER_WORKER_CONCURRENCY: "2"
+---
+# Placeholders only. Create the real secret out of band, e.g.
+#   kubectl -n cenet-cluster create secret generic cenet-cluster-secrets \
+#     --from-literal=worker-token=$(openssl rand -hex 24) --from-file=tenants.json=./tenants.json
+# Prefer "apiKeySha256" entries so the cluster never stores plain keys.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cenet-cluster-secrets
+  namespace: cenet-cluster
+type: Opaque
+stringData:
+  worker-token: "REPLACE-WITH-A-RANDOM-TOKEN"
+  tenants.json: |
+    [
+      { "id": "acme", "apiKeySha256": "REPLACE-WITH-SHA256-HEX-OF-THE-KEY", "maxConcurrentTasks": 16, "maxActiveJobs": 8 }
+    ]

@@ -37,6 +37,8 @@ Baru mulai? Baca [Memulai](getting-started.md), lalu buka halaman sesuai bidang 
 | `CivilEngineering.CAD` | Baca dan tulis DXF, gambar denah | [CAD dan visualisasi](cad-visualization.md) |
 | `CivilEngineering.Visualization` | Scene graph, glTF, Three.js, grafik SVG, PNG | [CAD dan visualisasi](cad-visualization.md) |
 | `CivilEngineering.Rust.Native` | Kernel Rust dengan cadangan managed | [Kernel native](native.md) |
+| `CivilEngineering.Cluster` | Simulasi terdistribusi: sebaran kasus beban, banjir Monte Carlo, sweep parameter, koordinator multi-tenant | [Cluster](cluster.md) |
+| `CivilEngineering.Integrations.*` | NetTopologySuite, Semantic Kernel/MEAI, MQTTnet, SQLite/PostGIS/DuckDB, Azure Digital Twins dan Event Hubs, GeoPandas.Net | [Integrasi](integrations.md) |
 
 ## Tanggung jawab perencana
 

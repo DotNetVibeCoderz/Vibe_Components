@@ -9,8 +9,14 @@ internal static class ElementMatrices
 {
     public const int N = 12;
 
-    /// <summary>Elastic stiffness. Truss elements keep the axial terms only.</summary>
-    public static double[] Stiffness(double e, double g, double a, double iy, double iz, double j, double l, bool truss)
+    /// <summary>
+    /// Elastic stiffness. Truss elements keep the axial terms only. With shear deformation (Timoshenko beam,
+    /// Przemieniecki, "Theory of Matrix Structural Analysis", 1968, §5.6) the bending terms use
+    /// Φy = 12·E·Iz / (G·Avy·L²) and Φz = 12·E·Iy / (G·Avz·L²): k = 12EI/L³(1+Φ), 6EI/L²(1+Φ), (4+Φ)EI/L(1+Φ),
+    /// (2−Φ)EI/L(1+Φ). Φ = 0 (the default, or a zero shear area) gives the Euler–Bernoulli matrix.
+    /// </summary>
+    public static double[] Stiffness(double e, double g, double a, double iy, double iz, double j, double l, bool truss,
+        double phiY = 0, double phiZ = 0)
     {
         var k = new double[144];
         double ea = e * a / l;
@@ -21,12 +27,13 @@ internal static class ElementMatrices
             Set(k, 3, 3, gj); Set(k, 9, 9, gj); Set(k, 3, 9, -gj);
 
             double l2 = l * l, l3 = l2 * l;
-            double z12 = 12 * e * iz / l3, z6 = 6 * e * iz / l2, z4 = 4 * e * iz / l, z2 = 2 * e * iz / l;
+            double fy = 1 + phiY, fz = 1 + phiZ;
+            double z12 = 12 * e * iz / (l3 * fy), z6 = 6 * e * iz / (l2 * fy), z4 = (4 + phiY) * e * iz / (l * fy), z2 = (2 - phiY) * e * iz / (l * fy);
             Set(k, 1, 1, z12); Set(k, 1, 5, z6); Set(k, 1, 7, -z12); Set(k, 1, 11, z6);
             Set(k, 5, 5, z4); Set(k, 5, 7, -z6); Set(k, 5, 11, z2);
             Set(k, 7, 7, z12); Set(k, 7, 11, -z6); Set(k, 11, 11, z4);
 
-            double y12 = 12 * e * iy / l3, y6 = 6 * e * iy / l2, y4 = 4 * e * iy / l, y2 = 2 * e * iy / l;
+            double y12 = 12 * e * iy / (l3 * fz), y6 = 6 * e * iy / (l2 * fz), y4 = (4 + phiZ) * e * iy / (l * fz), y2 = (2 - phiZ) * e * iy / (l * fz);
             Set(k, 2, 2, y12); Set(k, 2, 4, -y6); Set(k, 2, 8, -y12); Set(k, 2, 10, -y6);
             Set(k, 4, 4, y4); Set(k, 4, 8, y6); Set(k, 4, 10, y2);
             Set(k, 8, 8, y12); Set(k, 8, 10, y6); Set(k, 10, 10, y4);

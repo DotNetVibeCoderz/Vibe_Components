@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>GeoPandas.Net bridge for CivilEngineering.Net: convert feature collections to and from GeoDataFrame.</Description>
+    <!-- GeoPandas.Net is not annotated for trimming. -->
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.GIS\CivilEngineering.GIS.csproj" />
+    <ProjectReference Include="..\CivilEngineering.Integrations.NetTopologySuite\CivilEngineering.Integrations.NetTopologySuite.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="GeoPandas.Net.Core" />
+  </ItemGroup>
+</Project>

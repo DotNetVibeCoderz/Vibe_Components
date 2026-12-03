@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>MQTTnet transport for CivilEngineering.Net digital twins: MQTT 3.1.1/5 with TLS and persistent sessions behind ITelemetryTransport.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.DigitalTwin\CivilEngineering.DigitalTwin.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MQTTnet" />
+  </ItemGroup>
+</Project>

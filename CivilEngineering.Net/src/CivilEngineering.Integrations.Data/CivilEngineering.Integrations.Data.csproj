@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Storage adapters for CivilEngineering.Net: SQLite, PostgreSQL/PostGIS and DuckDB stores for features, time series and twin graphs.</Description>
+    <!-- DuckDB.NET and Npgsql type mapping are not fully trim-safe. -->
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.GIS\CivilEngineering.GIS.csproj" />
+    <ProjectReference Include="..\CivilEngineering.DigitalTwin\CivilEngineering.DigitalTwin.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+    <PackageReference Include="Npgsql" />
+    <PackageReference Include="DuckDB.NET.Data.Full" />
+  </ItemGroup>
+</Project>

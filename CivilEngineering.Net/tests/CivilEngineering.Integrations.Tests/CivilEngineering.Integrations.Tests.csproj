@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CivilEngineering.Integrations.NetTopologySuite\CivilEngineering.Integrations.NetTopologySuite.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Integrations.SemanticKernel\CivilEngineering.Integrations.SemanticKernel.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Integrations.Mqtt\CivilEngineering.Integrations.Mqtt.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Integrations.Data\CivilEngineering.Integrations.Data.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Integrations.Azure\CivilEngineering.Integrations.Azure.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Integrations.GeoPandas\CivilEngineering.Integrations.GeoPandas.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="MQTTnet.Server" />
+  </ItemGroup>
+</Project>

@@ -178,6 +178,7 @@ public static class ResponseSpectrumAnalysis
                 ElementMatrices.VectorToGlobal(fl, mem.R, fg);
                 for (int q = 0; q < 12; q++) nodeForce[(q < 6 ? mem.I : mem.J) * 6 + q % 6] += fg[q];
             }
+            foreach (var sh in cm.Shells) sh.AddNodalForces(u, nodeForce);
             var r = new double[cm.DofCount];
             for (int g = 0; g < r.Length; g++)
             {

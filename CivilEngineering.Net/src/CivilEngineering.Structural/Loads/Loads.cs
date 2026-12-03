@@ -79,3 +79,11 @@ public sealed record MemberDistributedLoad(string LoadCase, string Member, doubl
     public static MemberDistributedLoad Uniform(string loadCase, string member, double w, LoadDirection direction = LoadDirection.GlobalZ) =>
         new(loadCase, member, w, w, direction);
 }
+
+/// <summary>
+/// Uniform pressure (N/m², force per unit shell area) on a shell element. <see cref="LoadDirection.LocalZ"/> acts
+/// along the shell normal (positive along local +z); global directions give a traction per unit area in that axis
+/// (gravity loads on a horizontal slab: <see cref="LoadDirection.GlobalZ"/> with a negative value). Converted to
+/// consistent nodal forces ∫Nᵢ·p dA.
+/// </summary>
+public sealed record ShellPressureLoad(string LoadCase, string Shell, double Pressure, LoadDirection Direction = LoadDirection.LocalZ) : Load(LoadCase);

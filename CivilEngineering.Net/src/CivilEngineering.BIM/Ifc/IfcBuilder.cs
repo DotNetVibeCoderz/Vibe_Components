@@ -54,6 +54,7 @@ public sealed record IfcHandle(int Id, string GlobalId, string Name, string IfcT
     internal Vec2 WallStart { get; init; }
     internal Vec2 WallDirection { get; init; }
     internal double WallThickness { get; init; }
+    internal double SlabThickness { get; init; }
     internal int BodyItemId { get; init; }
 }
 
@@ -85,6 +86,7 @@ public sealed class IfcBuilder
     private readonly Dictionary<int, List<int>> _contained = [];
     private readonly Dictionary<string, (int Material, List<int> Elements, int Style)> _materials = new(StringComparer.Ordinal);
     private readonly List<(int Opening, int Host, int Filler)> _fills = [];
+    private readonly List<(int Opening, int Host)> _voids = [];
     private bool _finished;
     private string? _text;
 
@@ -223,7 +225,7 @@ public sealed class IfcBuilder
         string guid = NextGuid();
         name ??= $"Slab {storey.Name}";
         int id = _w.Add("IFCSLAB", guid, OH, name, StepValue.Null, StepValue.Null, StepValue.Ref(placement), StepValue.Ref(rep), StepValue.Null, StepValue.Enum(predefinedType));
-        var h = Register(storey, id, guid, name, "IfcSlab", material, item) with { PlacementId = placement };
+        var h = Register(storey, id, guid, name, "IfcSlab", material, item) with { PlacementId = placement, SlabThickness = thickness };
         if (WriteBaseQuantities)
             AddQuantities(h, "Qto_SlabBaseQuantities",
                 ("Depth", QuantityKind.Length, thickness), ("Perimeter", QuantityKind.Length, poly.Perimeter),
@@ -277,6 +279,47 @@ public sealed class IfcBuilder
     /// </summary>
     public IfcHandle AddWindow(IfcHandle wall, double offset, double sillHeight, double width, double height, string? name = null) =>
         Filling(wall, offset, sillHeight, width, height, "IFCWINDOW", "IfcWindow", "WINDOW", name ?? $"Window in {wall.Name}", "Glass");
+
+    /// <summary>
+    /// Unfilled rectangular opening through a wall (IfcOpeningElement + IfcRelVoidsElement), e.g. a duct or service
+    /// penetration. <paramref name="offset"/> is along the wall axis from its start, <paramref name="sillHeight"/> above its base (m).
+    /// </summary>
+    public IfcHandle AddWallOpening(IfcHandle wall, double offset, double sillHeight, double width, double height, string? name = null)
+    {
+        EnsureOpen();
+        ArgumentNullException.ThrowIfNull(wall);
+        if (wall.WallThickness <= 0) throw new ArgumentException("The host must be a wall created by AddWall.", nameof(wall));
+        Positive(width, nameof(width));
+        Positive(height, nameof(height));
+        int placement = LocalPlacement(wall.PlacementId, new Vec3(offset, 0, sillHeight), null, null);
+        var (rep, _) = Extrusion(RectangleProfile(width, wall.WallThickness + 0.1, new Vec2(width / 2, 0)), height);
+        name ??= $"Opening in {wall.Name}";
+        string guid = NextGuid();
+        int opening = _w.Add("IFCOPENINGELEMENT", guid, OH, name, StepValue.Null, StepValue.Null, StepValue.Ref(placement), StepValue.Ref(rep), StepValue.Null, StepValue.Enum("OPENING"));
+        _voids.Add((opening, wall.Id));
+        return new IfcHandle(opening, guid, name, "IfcOpeningElement") { PlacementId = placement };
+    }
+
+    /// <summary>
+    /// Opening through a slab (shaft, stair or riser void) with a plan outline in the storey's coordinates (m):
+    /// an IfcOpeningElement extruded through the full slab depth, voiding the slab (IfcRelVoidsElement).
+    /// </summary>
+    public IfcHandle AddSlabOpening(IfcHandle slab, Polygon2 outline, string? name = null)
+    {
+        EnsureOpen();
+        ArgumentNullException.ThrowIfNull(slab);
+        ArgumentNullException.ThrowIfNull(outline);
+        if (slab.SlabThickness <= 0) throw new ArgumentException("The host must be a slab created by AddSlab.", nameof(slab));
+        var poly = outline.Normalized();
+        int placement = LocalPlacement(slab.PlacementId, new Vec3(0, 0, -0.05), null, null);
+        int profile = _w.Add("IFCARBITRARYCLOSEDPROFILEDEF", StepValue.Enum("AREA"), StepValue.Null, StepValue.Ref(Polyline(poly.Outer)));
+        var (rep, _) = Extrusion(profile, slab.SlabThickness + 0.1);
+        name ??= $"Opening in {slab.Name}";
+        string guid = NextGuid();
+        int opening = _w.Add("IFCOPENINGELEMENT", guid, OH, name, StepValue.Null, StepValue.Null, StepValue.Ref(placement), StepValue.Ref(rep), StepValue.Null, StepValue.Enum("OPENING"));
+        _voids.Add((opening, slab.Id));
+        return new IfcHandle(opening, guid, name, "IfcOpeningElement") { PlacementId = placement };
+    }
 
     /// <summary>Door in a wall (opening + IfcDoor), <paramref name="offset"/> along the wall axis.</summary>
     public IfcHandle AddDoor(IfcHandle wall, double offset, double width, double height, string? name = null) =>
@@ -363,6 +406,8 @@ public sealed class IfcBuilder
             _w.Add("IFCRELVOIDSELEMENT", Guid(), OH, StepValue.Null, StepValue.Null, StepValue.Ref(host), StepValue.Ref(opening));
             _w.Add("IFCRELFILLSELEMENT", Guid(), OH, StepValue.Null, StepValue.Null, StepValue.Ref(opening), StepValue.Ref(filler));
         }
+        foreach (var (opening, host) in _voids)
+            _w.Add("IFCRELVOIDSELEMENT", Guid(), OH, StepValue.Null, StepValue.Null, StepValue.Ref(host), StepValue.Ref(opening));
     }
 
     private void EnsureOpen()

@@ -37,6 +37,8 @@ New here? Read [Getting started](getting-started.md), then open the page for you
 | `CivilEngineering.CAD` | DXF reading and writing, plan drawings | [CAD and visualization](cad-visualization.md) |
 | `CivilEngineering.Visualization` | Scene graph, glTF, Three.js, SVG charts, PNG | [CAD and visualization](cad-visualization.md) |
 | `CivilEngineering.Rust.Native` | Rust kernels with a managed fallback | [Native kernels](native.md) |
+| `CivilEngineering.Cluster` | Distributed simulation: load-case fan-out, Monte Carlo floods, parameter sweeps, multi-tenant coordinator | [Cluster](cluster.md) |
+| `CivilEngineering.Integrations.*` | NetTopologySuite, Semantic Kernel/MEAI, MQTTnet, SQLite/PostGIS/DuckDB, Azure Digital Twins and Event Hubs, GeoPandas.Net | [Integrations](integrations.md) |
 
 ## Engineering responsibility
 

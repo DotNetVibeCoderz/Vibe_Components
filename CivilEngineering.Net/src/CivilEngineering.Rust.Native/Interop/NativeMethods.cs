@@ -17,6 +17,9 @@ internal static unsafe partial class NativeMethods
     internal const int StatusBufferTooSmall = -3;
     internal const int StatusPanic = -4;
     internal const int StatusNullPointer = -5;
+    internal const int StatusGpuUnavailable = -6;
+    internal const int StatusGpuError = -7;
+    internal const int StatusNotConverged = -8;
 
     static NativeMethods()
     {
@@ -56,6 +59,53 @@ internal static unsafe partial class NativeMethods
 
     [LibraryImport(LibraryName, EntryPoint = "cenet_voxel_downsample")]
     internal static partial int VoxelDownsample(double* xyz, long count, double voxelSize, double* output, long capacity, long* outCount);
+
+    [LibraryImport(LibraryName, EntryPoint = "cenet_gpu_probe")]
+    internal static partial int GpuProbe();
+
+    [LibraryImport(LibraryName, EntryPoint = "cenet_gpu_last_error")]
+    internal static partial int GpuLastError(byte* buffer, int capacity, int* outLength);
+
+    [LibraryImport(LibraryName, EntryPoint = "cenet_gpu_adapter")]
+    internal static partial int GpuAdapter(GpuAdapterNative* output);
+
+    [LibraryImport(LibraryName, EntryPoint = "cenet_gpu_enumerate")]
+    internal static partial int GpuEnumerate(GpuAdapterNative* output, int capacity, int* outCount);
+
+    [LibraryImport(LibraryName, EntryPoint = "cenet_gpu_spd_create")]
+    internal static partial int GpuSpdCreate(int n, int* rowPtr, int* colIdx, double* values, nint* outHandle);
+
+    [LibraryImport(LibraryName, EntryPoint = "cenet_gpu_spd_solve")]
+    internal static partial int GpuSpdSolve(nint handle, double* rhs, double* x, int nrhs, double tolerance, int maxOuter, GpuSolveStatsNative* stats);
+
+    [LibraryImport(LibraryName, EntryPoint = "cenet_gpu_spd_free")]
+    internal static partial void GpuSpdFree(nint handle);
+
+    [LibraryImport(LibraryName, EntryPoint = "cenet_gpu_lbm_create")]
+    internal static partial int GpuLbmCreate(int nx, int ny, byte* solid, double inletVelocity, double relaxationTime, double smagorinsky, nint* outHandle);
+
+    [LibraryImport(LibraryName, EntryPoint = "cenet_gpu_lbm_step")]
+    internal static partial int GpuLbmStep(nint handle, int steps);
+
+    [LibraryImport(LibraryName, EntryPoint = "cenet_gpu_lbm_macroscopic")]
+    internal static partial int GpuLbmMacroscopic(nint handle, double* rho, double* ux, double* uy);
+
+    [LibraryImport(LibraryName, EntryPoint = "cenet_gpu_lbm_free")]
+    internal static partial void GpuLbmFree(nint handle);
+
+    /// <summary>Last GPU error message of the calling thread (empty when none).</summary>
+    internal static string GpuLastErrorMessage()
+    {
+        int len = 0;
+        GpuLastError(null, 0, &len);
+        if (len <= 0) return "";
+        var buffer = new byte[len];
+        fixed (byte* b = buffer)
+        {
+            if (GpuLastError(b, len, &len) != StatusOk) return "";
+        }
+        return System.Text.Encoding.UTF8.GetString(buffer);
+    }
 
     /// <summary>Platform file name of the native library.</summary>
     internal static string PlatformFileName =>
@@ -120,4 +170,28 @@ internal static unsafe partial class NativeMethods
         }
         return NativeLibrary.TryLoad(libraryName, assembly, searchPath, out var h) ? h : 0;
     }
+}
+
+/// <summary>Mirror of <c>CenetGpuAdapter</c> (repr(C), 296 bytes).</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct GpuAdapterNative
+{
+    public fixed byte Name[256];
+    public int Backend;
+    public int DeviceType;
+    public uint Vendor;
+    public uint Device;
+    public ulong MaxBufferSize;
+    public ulong MaxStorageBinding;
+    public int Selected;
+    public int Reserved;
+}
+
+/// <summary>Mirror of <c>CenetGpuSolveStats</c>.</summary>
+[StructLayout(LayoutKind.Sequential)]
+internal struct GpuSolveStatsNative
+{
+    public int OuterIterations;
+    public int InnerIterations;
+    public double RelativeResidual;
 }

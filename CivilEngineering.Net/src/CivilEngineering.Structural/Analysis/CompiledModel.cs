@@ -95,10 +95,18 @@ internal sealed class LoadVector
 /// <summary>Validated, index-based form of a <see cref="StructuralModel"/>.</summary>
 internal sealed class CompiledModel
 {
-    private CompiledModel(StructuralModel model, Vec3[] positions, string[] names, bool[] restrained, double[] springs, CompiledMember[] members)
+    private CompiledModel(StructuralModel model, Vec3[] positions, string[] names, bool[] restrained, double[] springs, CompiledMember[] members,
+        CompiledShell[] shells, int[][] diaphragms)
     {
         Model = model; Positions = positions; NodeNames = names; Restrained = restrained; Springs = springs; Members = members;
+        Shells = shells; Diaphragms = diaphragms;
     }
+
+    /// <summary>Shell elements.</summary>
+    public CompiledShell[] Shells { get; }
+
+    /// <summary>Node indices of each rigid diaphragm.</summary>
+    public int[][] Diaphragms { get; }
 
     public StructuralModel Model { get; }
     public Vec3[] Positions { get; }
@@ -109,8 +117,11 @@ internal sealed class CompiledModel
     public int NodeCount => Positions.Length;
     public int DofCount => Positions.Length * 6;
 
-    public static CompiledModel Compile(StructuralModel model)
+    public static CompiledModel Compile(StructuralModel model) => Compile(model, null);
+
+    public static CompiledModel Compile(StructuralModel model, AnalysisOptions? options)
     {
+        bool shear = options?.ShearDeformation ?? false;
         ArgumentNullException.ThrowIfNull(model);
         if (model.Nodes.Count == 0) throw new InvalidOperationException("The model has no nodes.");
         int n = model.Nodes.Count;
@@ -154,10 +165,27 @@ internal sealed class CompiledModel
                 Index = m, Name = mem.Name, I = i, J = j, Length = l, Axes = ax,
                 R = [ax.X.X, ax.X.Y, ax.X.Z, ax.Y.X, ax.Y.Y, ax.Y.Z, ax.Z.X, ax.Z.Y, ax.Z.Z],
                 Material = mat, Section = sec, IsTruss = truss, Released = rel,
-                KElastic = ElementMatrices.Stiffness(mat.E, mat.G, sec.A, sec.Iy, sec.Iz, sec.J, l, truss),
+                KElastic = ElementMatrices.Stiffness(mat.E, mat.G, sec.A, sec.Iy, sec.Iz, sec.J, l, truss,
+                    shear && !truss && sec.Avy > 0 ? 12 * mat.E * sec.Iz / (mat.G * sec.Avy * l * l) : 0,
+                    shear && !truss && sec.Avz > 0 ? 12 * mat.E * sec.Iy / (mat.G * sec.Avz * l * l) : 0),
             };
         }
-        return new CompiledModel(model, pos, names, restr, spr, members);
+        var shells = new CompiledShell[model.Shells.Count];
+        for (int s = 0; s < shells.Length; s++)
+        {
+            var sh = model.Shells[s];
+            shells[s] = CompiledShell.Create(s, sh, sh.Nodes.Select(model.NodeIndex).ToArray(), pos, model.Materials[sh.Material]);
+        }
+        var diaphragms = new int[model.Diaphragms.Count][];
+        for (int d = 0; d < diaphragms.Length; d++)
+        {
+            var dia = model.Diaphragms[d];
+            diaphragms[d] = dia.Nodes.Select(model.NodeIndex).ToArray();
+            foreach (int i in diaphragms[d])
+                if (restr[6 * i] || restr[6 * i + 1] || restr[6 * i + 5])
+                    throw new ArgumentException($"Diaphragm '{dia.Name}': node '{names[i]}' is restrained in Ux, Uy or Rz, which the diaphragm constrains.");
+        }
+        return new CompiledModel(model, pos, names, restr, spr, members, shells, diaphragms);
     }
 
     /// <summary>Builds the load vector of one load case (nodal loads, member loads and self-weight).</summary>
@@ -191,6 +219,19 @@ internal sealed class CompiledModel
                         AddSpan(lv, cm, new LocalSpanLoad(kind, axis, a, a, q, q));
                     break;
                 }
+                case ShellPressureLoad sp:
+                {
+                    var sh = Shells[Model.ShellIndex(sp.Shell)];
+                    Vec3 dir = sp.Direction switch
+                    {
+                        LoadDirection.GlobalX => Vec3.UnitX,
+                        LoadDirection.GlobalY => Vec3.UnitY,
+                        LoadDirection.GlobalZ => Vec3.UnitZ,
+                        _ => sh.Axes.Z,
+                    };
+                    AddShellTraction(lv, sh, dir * sp.Pressure, ref force, ref moment);
+                    break;
+                }
                 case MemberDistributedLoad dl:
                 {
                     var cm = Members[Model.MemberIndex(dl.Member)];
@@ -221,6 +262,12 @@ internal sealed class CompiledModel
                     AddSpan(lv, cm, new LocalSpanLoad(SpanLoadKind.DistributedForce, axis, 0, cm.Length, w * q, w * q));
             }
         }
+        if (lc.SelfWeightFactor != 0)
+            foreach (var sh in Shells)
+            {
+                double q = -lc.SelfWeightFactor * sh.Thickness * sh.Material.UnitWeight;
+                if (q != 0) AddShellTraction(lv, sh, new Vec3(0, 0, q), ref force, ref moment);
+            }
         // Resultants of member loads.
         Span<double> f3 = stackalloc double[3];
         Span<double> m3 = stackalloc double[3];
@@ -238,6 +285,19 @@ internal sealed class CompiledModel
         lv.Force = force;
         lv.Moment = moment;
         return lv;
+    }
+
+    /// <summary>Consistent nodal forces ∫Nᵢ·q dA of a uniform traction q (N/m², global) on a shell.</summary>
+    private void AddShellTraction(LoadVector lv, CompiledShell sh, Vec3 q, ref Vec3 force, ref Vec3 moment)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            var f = q * sh.Element.NodalAreas[i];
+            int k = sh.Nodes[i] * 6;
+            lv.Nodal[k] += f.X; lv.Nodal[k + 1] += f.Y; lv.Nodal[k + 2] += f.Z;
+            force += f;
+            moment += Vec3.Cross(Positions[sh.Nodes[i]], f);
+        }
     }
 
     private static IEnumerable<(int Axis, double Value)> Components(CompiledMember cm, LoadDirection dir, double magnitude)

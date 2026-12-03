@@ -169,6 +169,34 @@ public sealed class StaticResult
         }
     }
 
+    /// <summary>Forces of a shell element (membrane forces, moments, shears in its local axes).</summary>
+    public ShellForces ShellForces(string shell) => ShellForces(_cm.Model.ShellIndex(shell));
+
+    /// <summary>Forces of the shell with index <paramref name="index"/>.</summary>
+    public ShellForces ShellForces(int index) => _cm.Shells[index].Forces(_u);
+
+    /// <summary>Forces of every shell in model order.</summary>
+    public IReadOnlyList<ShellForces> AllShellForces => _cm.Shells.Select(s => s.Forces(_u)).ToList();
+
+    /// <summary>
+    /// Shell resultants averaged at nodes over the corner values of the connected shells (for contours). Only meaningful
+    /// where the shells around a node share their local axes (e.g. a regular plate or wall mesh).
+    /// </summary>
+    public IReadOnlyDictionary<string, ShellStressResultants> ShellNodalAverages()
+    {
+        var sum = new Dictionary<int, (ShellStressResultants S, int N)>();
+        foreach (var sh in _cm.Shells)
+        {
+            var f = sh.Forces(_u);
+            for (int c = 0; c < 4; c++)
+            {
+                var cur = sum.GetValueOrDefault(sh.Nodes[c]);
+                sum[sh.Nodes[c]] = (cur.S + f.Corners[c], cur.N + 1);
+            }
+        }
+        return sum.ToDictionary(kv => _cm.NodeNames[kv.Key], kv => kv.Value.S * (1.0 / kv.Value.N), StringComparer.Ordinal);
+    }
+
     /// <summary>Applied-load versus reaction balance (forces and moments about the origin).</summary>
     public EquilibriumCheck Equilibrium
     {

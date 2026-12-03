@@ -26,6 +26,8 @@ Blok kode di halaman ini membentuk satu program. [samples/PortalFrameDesign](../
 | SNI 2847:2019 / ACI 318-19 | Lentur balok §22.3, tulangan minimum §9.6.1.2, geser satu arah §22.5, spasi sengkang §9.7.6.2.2, P–M kolom §22.4 |
 | SNI 1729:2020 / AISC 360-16 | Tarik D2, tekan E3, E4, dan E7, lentur F2, F3, dan F6, geser G2.1, gaya kombinasi H1-1 (LRFD/DFBT) |
 | EN 1993-1-1:2005 | Tekuk lentur §6.3.1 |
+| EN 1998-1:2004 | Perpindahan target pushover, Lampiran B (metode N2) |
+| FEMA 356 / ASCE 41-17 | Kurva sendi plastis dan kriteria penerimaan, FEMA 356 Tabel 5-6 |
 
 ## Menyusun dan menganalisis portal
 
@@ -146,6 +148,98 @@ Console.WriteLine($"Peak roof displacement {history.PeakDisplacement("B") * 1e3:
 
 Rekaman gempa asli tidak disertakan. Buat `GroundMotion` dari data Anda sendiri dalam m/s².
 
+## Deformasi geser
+
+Secara bawaan, batang portal adalah balok Euler–Bernoulli. Aktifkan `ShearDeformation` untuk memakai balok Timoshenko dengan luas geser penampang `Avy` dan `Avz`. Ini penting untuk balok tinggi, balok perangkai, dan kolom pendek.
+
+```csharp
+AnalysisResults timoshenko = model.Analyze(new AnalysisOptions { ShearDeformation = true });
+Console.WriteLine($"Eaves drift with shear deformation {timoshenko["EX"].Displacement("B").Translation.X * 1e3:F2} mm");
+```
+
+Suku kekakuannya memakai Φ = 12EI/(G·Av·L²) (Przemieniecki 1968, §5.6). Gaya ujung jepit akibat beban bentang tetap memakai balok Euler–Bernoulli, yang eksak untuk beban merata.
+
+## Diafragma lantai kaku
+
+Diafragma kaku membuat sekelompok titik bergerak sebagai satu benda kaku pada bidang horizontal (Ux, Uy, dan Rz). Kekangan diterapkan secara eksak dengan eliminasi: setiap diafragma mendapat titik master dengan tiga DOF. Pada analisis ragam dan riwayat waktu, titik master berada di pusat massa, sehingga massa lantai menjadi M = Σm dan I = Σm·r².
+
+```csharp
+var block = new StructuralModel("Four columns");
+block.AddMaterial(Material.Concrete("fc 30", 30e6));
+block.AddSection(SectionProperties.Rectangle("K400", 0.4, 0.4));
+foreach (var (name, x, y) in new[] { ("1", 0.0, 0.0), ("2", 6.0, 0.0), ("3", 6.0, 5.0), ("4", 0.0, 5.0) })
+{
+    block.AddNode("F" + name, x, y, 0, Restraint.Fixed);
+    block.AddNode("T" + name, x, y, 3.5);
+    block.AddMember("K" + name, "F" + name, "T" + name, "fc 30", "K400");
+    block.AddNodalMass("T" + name, 20_000);
+}
+block.AddDiaphragmsByElevation();                // or AddRigidDiaphragm("Roof", ["T1", "T2", "T3", "T4"])
+ModalResult floor = ModalAnalysis.Run(block, new ModalOptions(Modes: 3));
+Console.WriteLine(string.Join(", ", floor.Modes.Select(m => $"T{m.Number} = {m.Period:F3} s")));
+```
+
+`EquivalentLateralForce.ApplyToModel` dan `ResponseSpectrumAnalysis` bekerja tanpa perubahan pada model berdiafragma. Titik dalam diafragma tidak boleh dikekang pada Ux, Uy, atau Rz.
+
+## Pelat dan dinding (shell)
+
+`ShellElement` adalah shell datar empat titik dengan enam DOF per titik:
+
+- Membrannya memakai ragam tak kompatibel (QM6) ditambah rotasi drilling.
+- Pelatnya memakai formulasi Mindlin–Reissner MITC4 (Bathe dan Dvorkin 1985), sehingga pelat tipis tidak mengalami shear locking.
+
+`ShellMesher` membuat jaring teratur untuk pelat dan dinding persegi. Bebannya berupa tekanan merata dan berat sendiri.
+
+```csharp
+using CivilEngineering.Structural.Builders;
+
+var slabModel = new StructuralModel("Slab");
+slabModel.AddMaterial(Material.Elastic("C30", 25.7e9, 0.2, 2400));
+ShellMesh plate = ShellMesher.RectangularPlate(slabModel, "S", 6, 6, 12, 12, "C30", thickness: 0.15);
+foreach (string node in plate.BoundaryNodes()) slabModel.SetRestraint(node, Restraint.Fixed);
+slabModel.AddLoadCase("Q", LoadType.Live);
+slabModel.AddLoadCase("SW", LoadType.Dead, selfWeight: 1);
+foreach (string s in plate.AllShells) slabModel.AddShellPressure("Q", s, -8e3, LoadDirection.GlobalZ);
+
+StaticResult slab = slabModel.Analyze()["Q"];
+ShellStressResultants centre = slab.ShellNodalAverages()[plate.CenterNode];
+Console.WriteLine($"w = {slab.Displacement(plate.CenterNode).Translation.Z * 1e3:F2} mm, Mx = {centre.Mx / 1e3:F2} kN.m/m");
+ShellForces corner = slab.ShellForces(plate.Shells[0, 0]);
+Console.WriteLine($"Corner element: Mxy = {corner.Center.Mxy / 1e3:F2} kN.m/m, Qx = {corner.Center.Qx / 1e3:F2} kN/m");
+```
+
+Hasil diberikan dalam sumbu lokal shell. Hasilnya berupa gaya membran Nx, Ny, Nxy (N/m), momen Mx, My, Mxy (N·m/m, positif bila sisi −z tertarik), dan geser Qx, Qy (N/m). Pengujian memeriksa shell terhadap acuan berikut:
+
+- solusi Navier untuk pelat bertumpuan sederhana dan Tabel 35 Timoshenko dan Woinowsky-Krieger untuk pelat terjepit (w = 0,00406 dan 0,00126·qa⁴/D)
+- kantilever Timoshenko untuk dinding geser
+
+Pada tepi terjepit, baca momen tepi dari reaksi tumpuan. Di dalam satu elemen kelengkungannya konstan, sehingga momen elemen hasil ekstrapolasi tertinggal di sana.
+
+## Pushover
+
+`PushoverAnalysis` adalah analisis statik nonlinear dengan sendi plastis terpusat di ujung batang. Analisis berjalan dari kejadian ke kejadian: setiap langkah berakhir saat sendi berikutnya leleh atau melewati suatu batas.
+
+- `HingeBackbone` mengikuti FEMA 356 dan ASCE 41. Sendi kaku sampai My, lalu mengeras linear hingga Mc pada rotasi plastis a, dengan rotasi batas penerimaan IO, LS, dan CP.
+- `N2Method` menerapkan EN 1998-1 Lampiran B pada kurva kapasitas dan menghasilkan titik kinerja.
+
+```csharp
+using CivilEngineering.Structural.Nonlinear;
+
+double mp = SteelShapes.Get("H 300x300").Zz * 250e6;
+foreach (string c in new[] { "C1", "C2", "B1" }) model.AddHinge(c, HingeBackbone.ElasticPerfectlyPlastic(mp));
+model.AddLoadCase("PUSH", LoadType.Earthquake);
+model.AddNodalLoad("PUSH", "B", fx: 1e3);
+model.AddNodalMass("B", 10_000);
+
+PushoverResult push = PushoverAnalysis.Run(model, new PushoverOptions("PUSH", "B", Dof.Ux, TargetDisplacement: 0.16, GravityCase: "D"));
+foreach (PushoverStep step in push.Steps)
+    Console.WriteLine($"{step.ControlDisplacement * 1e3,7:F1} mm {step.BaseShear / 1e3,8:F1} kN  {step.Event}");
+N2Result performance = N2Method.Evaluate(push, spectrum);
+Console.WriteLine($"Target displacement {performance.TargetDisplacement * 1e3:F0} mm, T* = {performance.Period:F2} s");
+```
+
+Pengujian memeriksa analisis ini terhadap beban runtuh plastis. Portal terjepit runtuh pada H = 4Mp/h untuk mekanisme goyang dan pada H·h + V·L/2 = 6Mp untuk mekanisme gabungan. Balok terjepit runtuh pada P = 8Mp/L. Nilai N2 diperiksa dengan hitungan tangan.
+
 ## Simpan, muat, dan buat laporan
 
 ```csharp
@@ -175,11 +269,15 @@ File.WriteAllText("report.md", new CalculationReport("Portal frame")
 | `SteelDesign`, `SteelFrameDesign`, `Eurocode3` | Baja |
 | `ConcreteBeamDesign`, `ColumnInteraction` | Beton |
 | `StructuralMeshes` | Elemen pejal, bentuk terdeformasi, dan diagram untuk viewer |
+| `ShellElement`, `ShellMesher`, `ShellForces`, `ShellStressResultants` | Pelat dan dinding |
+| `RigidDiaphragm` | Lantai kaku |
+| `PlasticHinge`, `HingeBackbone`, `PushoverAnalysis`, `N2Method` | Pushover dan titik kinerja |
 
 ## Batasan
 
-- Elemennya hanya portal dan rangka batang. Belum ada pelat, cangkang, atau elemen solid.
-- Material bersifat elastis linear. P-Delta hanya mencakup nonlinearitas geometri. Sendi plastis, kabel, dan batang khusus tarik tidak dimodelkan.
+- Elemennya portal, rangka batang, dan shell datar empat titik. Belum ada elemen solid. Segi empat yang melengkung dianalisis pada bidang rata-ratanya. P-Delta mengabaikan kekakuan geometri shell.
+- Material bersifat elastis linear, kecuali sendi momen terpusat pada analisis pushover. Sendi tidak memiliki interaksi aksial–momen dan pushover tidak memperhitungkan P-Delta. Penampang serat, kabel, dan batang khusus tarik tidak dimodelkan.
+- Dengan `ShearDeformation`, beban terpusat pada bentang memakai gaya ujung jepit Euler–Bernoulli, dan diagram batang menginterpolasi lendutan dengan kurva lentur.
 - `SteelFrameDesign` memperlakukan satu batang sebagai satu segmen tanpa pengaku, dikalikan `UnbracedLengthFactor`. Faktor panjang efektif adalah masukan, dengan nilai bawaan 1,0.
 - Untuk profil I dengan badan nonkompak atau langsing, pasal F4 dan F5 belum diimplementasikan. Pemeriksaan melaporkan kegagalan, bukan hasil yang tidak aman.
 - Sambungan, fondasi, torsi, dan kolom beton langsing (pembesaran momen) tidak didesain.

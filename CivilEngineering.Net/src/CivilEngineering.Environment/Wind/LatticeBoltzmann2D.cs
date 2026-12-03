@@ -1,7 +1,25 @@
 using CivilEngineering.Core.Mathematics;
 using CivilEngineering.Geometry.Primitives;
+using CivilEngineering.Rust.Native;
+using CivilEngineering.Rust.Native.Cfd;
 
 namespace CivilEngineering.Environment.Wind;
+
+/// <summary>Hardware that runs the lattice-Boltzmann solver.</summary>
+public enum LbmBackend
+{
+    /// <summary>Managed double-precision solver on the CPU (parallel over rows). The default.</summary>
+    Cpu,
+
+    /// <summary>
+    /// GPU (wgpu compute shader in the Rust library, single precision) when a GPU is available and the
+    /// lattice fits; otherwise the CPU solver. Never fails because a GPU is missing.
+    /// </summary>
+    Gpu,
+
+    /// <summary>GPU for lattices of at least <see cref="LbmSettings.AutoGpuMinimumCells"/> cells when a GPU is available, CPU otherwise.</summary>
+    Auto,
+}
 
 /// <summary>Lattice-Boltzmann solver settings (lattice units).</summary>
 /// <param name="InletVelocity">Inlet velocity u₀ in lattice units (keep ≤ 0.1 for low Mach number).</param>
@@ -9,6 +27,17 @@ namespace CivilEngineering.Environment.Wind;
 /// <param name="SmagorinskyConstant">Smagorinsky constant C_s for the sub-grid eddy viscosity (0 = plain BGK). A small value (≈ 0.1) keeps high-Reynolds urban flows stable.</param>
 public sealed record LbmSettings(double InletVelocity = 0.05, double RelaxationTime = 0.56, double SmagorinskyConstant = 0.1)
 {
+    /// <summary>Smallest lattice (cells) for which <see cref="LbmBackend.Auto"/> uses the GPU.</summary>
+    public const int AutoGpuMinimumCells = 20_000;
+
+    /// <summary>
+    /// Where the solver runs (default <see cref="LbmBackend.Cpu"/>). GPU and CPU results agree to
+    /// single-precision round-off: velocity differences stay below 1e-4 of the inlet velocity for
+    /// a few hundred steps. Long runs of unsteady (vortex-shedding) flows drift apart in phase
+    /// like any two floating-point implementations, while time-averaged fields stay comparable.
+    /// </summary>
+    public LbmBackend Backend { get; init; } = LbmBackend.Cpu;
+
     internal void Validate()
     {
         if (!(InletVelocity > 0) || InletVelocity > 0.2) throw new ArgumentOutOfRangeException(nameof(InletVelocity), "Inlet velocity must be within (0, 0.2] lattice units.");
@@ -22,9 +51,10 @@ public sealed record LbmSettings(double InletVelocity = 0.05, double RelaxationT
 /// 1992) and optional Smagorinsky sub-grid model (Hou et al. 1996). Flow enters at the left edge
 /// (x = 0) with an equilibrium velocity inlet, leaves at the right edge with a zero-gradient
 /// outlet; top and bottom edges are free-slip; solid cells use half-way bounce-back (no slip).
-/// Cells are indexed <c>y * Width + x</c>. Rows are processed in parallel.
+/// Cells are indexed <c>y * Width + x</c>. Rows are processed in parallel, or the whole lattice
+/// runs on the GPU when <see cref="LbmSettings.Backend"/> asks for it (see <see cref="UsesGpu"/>).
 /// </summary>
-public sealed class LatticeBoltzmann2D
+public sealed class LatticeBoltzmann2D : IDisposable
 {
     private static readonly int[] Cx = [0, 1, 0, -1, 0, 1, -1, -1, 1];
     private static readonly int[] Cy = [0, 0, 1, 0, -1, 1, 1, -1, -1];
@@ -36,6 +66,7 @@ public sealed class LatticeBoltzmann2D
     private readonly bool[] _solid;
     private double[] _f, _g;
     private readonly LbmSettings _s;
+    private readonly GpuLatticeBoltzmann? _gpu;
 
     /// <summary>Creates a solver on a <paramref name="width"/> × <paramref name="height"/> lattice.</summary>
     /// <param name="width">Cells along the flow direction (x), ≥ 3.</param>
@@ -59,6 +90,17 @@ public sealed class LatticeBoltzmann2D
         for (int x = 0; x < width; x++) { _solid[x] = false; _solid[(height - 1) * width + x] = false; }
         for (int y = 0; y < height; y++) { _solid[y * width] = false; _solid[y * width + width - 1] = false; }
 
+        bool wantGpu = _s.Backend == LbmBackend.Gpu || (_s.Backend == LbmBackend.Auto && _n >= LbmSettings.AutoGpuMinimumCells);
+        if (wantGpu)
+        {
+            _gpu = GpuLatticeBoltzmann.TryCreate(width, height, _solid, _s.InletVelocity, _s.RelaxationTime, _s.SmagorinskyConstant);
+            if (_gpu is not null)
+            {
+                _f = [];
+                _g = [];
+                return;
+            }
+        }
         _f = new double[9 * _n];
         _g = new double[9 * _n];
         double u0 = _s.InletVelocity;
@@ -81,6 +123,12 @@ public sealed class LatticeBoltzmann2D
     /// <summary>Solver settings.</summary>
     public LbmSettings Settings => _s;
 
+    /// <summary>True when the lattice lives on the GPU.</summary>
+    public bool UsesGpu => _gpu is not null;
+
+    /// <summary>Releases the GPU lattice (no-op on the CPU).</summary>
+    public void Dispose() => _gpu?.Dispose();
+
     /// <summary>Obstacle mask actually used (edges cleared).</summary>
     public ReadOnlySpan<bool> Solid => _solid;
 
@@ -99,6 +147,16 @@ public sealed class LatticeBoltzmann2D
     public void Step(int count = 1)
     {
         if (count < 0) throw new ArgumentOutOfRangeException(nameof(count));
+        if (_gpu is not null)
+        {
+            _gpu.Step(count);
+            StepsTaken += count;
+            var rho = Density();
+            for (int i = 0; i < _n; i++)
+                if (!_solid[i] && !(double.IsFinite(rho[i]) && rho[i] > 0))
+                    throw new InvalidOperationException("Lattice-Boltzmann solution diverged; increase the relaxation time or Smagorinsky constant, or reduce the inlet velocity.");
+            return;
+        }
         for (int s = 0; s < count; s++)
         {
             CollideAndStream();
@@ -200,6 +258,11 @@ public sealed class LatticeBoltzmann2D
     {
         var ux = new double[_n];
         var uy = new double[_n];
+        if (_gpu is not null)
+        {
+            _gpu.ReadMacroscopic([], ux, uy);
+            return (ux, uy);
+        }
         for (int i = 0; i < _n; i++)
         {
             if (_solid[i]) continue;
@@ -228,6 +291,11 @@ public sealed class LatticeBoltzmann2D
     public double[] Density()
     {
         var r = new double[_n];
+        if (_gpu is not null)
+        {
+            _gpu.ReadMacroscopic(r, [], []);
+            return r;
+        }
         for (int i = 0; i < _n; i++)
         {
             if (_solid[i]) continue;
@@ -292,7 +360,7 @@ public static class UrbanWind
     /// <param name="windSpeed">Reference (inlet) wind speed in m/s.</param>
     /// <param name="windDirection">Direction the wind blows from, degrees clockwise from north.</param>
     /// <param name="steps">Time steps; null = enough for the flow to cross the domain about 1.5 times.</param>
-    /// <param name="settings">Lattice settings; null = stable defaults.</param>
+    /// <param name="settings">Lattice settings; null = stable defaults. <see cref="LbmSettings.Backend"/> selects CPU or GPU.</param>
     public static WindFlowResult Simulate(IReadOnlyList<Polygon2> footprints, BoundingBox2 domain, double cellSize, double windSpeed, double windDirection, int? steps = null, LbmSettings? settings = null)
     {
         ArgumentNullException.ThrowIfNull(footprints);
@@ -331,7 +399,7 @@ public static class UrbanWind
             }
         });
 
-        var lbm = new LatticeBoltzmann2D(nx, ny, solid, s);
+        using var lbm = new LatticeBoltzmann2D(nx, ny, solid, s);
         int n = steps ?? (int)Math.Ceiling(1.5 * nx / s.InletVelocity);
         lbm.Step(n);
 

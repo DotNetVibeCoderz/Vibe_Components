@@ -57,7 +57,17 @@ public enum AreaKind
 /// <param name="Source">Origin of the values.</param>
 public sealed record ElementQuantities(
     int ElementId, string GlobalId, string? Name, string IfcType, string? Storey, string? Material,
-    double? Volume, double? Area, AreaKind AreaKind, double? Length, int Count, QuantitySource Source);
+    double? Volume, double? Area, AreaKind AreaKind, double? Length, int Count, QuantitySource Source)
+{
+    /// <summary>
+    /// Gross volume in m³ (before openings): IfcElementQuantity GrossVolume, else the unvoided geometry
+    /// (<see cref="ElementGeometry.GrossMesh"/>). Equal to <see cref="Volume"/> for elements without openings.
+    /// </summary>
+    public double? GrossVolume { get; init; }
+
+    /// <summary>Gross area in m² (GrossSideArea / GrossArea, or measured on the unvoided geometry), same meaning as <see cref="Area"/>.</summary>
+    public double? GrossArea { get; init; }
+}
 
 /// <summary>Aggregated quantities of a group.</summary>
 /// <param name="Key">Group key (type, storey, material, …).</param>
@@ -65,7 +75,14 @@ public sealed record ElementQuantities(
 /// <param name="Volume">Total volume (m³).</param>
 /// <param name="Area">Total area (m²).</param>
 /// <param name="Length">Total length (m).</param>
-public sealed record QuantityGroup(string Key, int Count, double Volume, double Area, double Length);
+public sealed record QuantityGroup(string Key, int Count, double Volume, double Area, double Length)
+{
+    /// <summary>Total gross volume (m³, before openings).</summary>
+    public double GrossVolume { get; init; }
+
+    /// <summary>Total gross area (m², before openings).</summary>
+    public double GrossArea { get; init; }
+}
 
 /// <summary>
 /// Quantity takeoff: per-element volume, area (wall side area, slab top area, opening area) and length
@@ -91,12 +108,23 @@ public sealed class QuantityTakeoff
     /// <param name="model">The model.</param>
     /// <param name="geometry">Extracted geometry; extracted on demand when null and needed.</param>
     /// <param name="preferIfcQuantities">Use IfcElementQuantity values when present.</param>
+    /// <remarks>
+    /// Volumes and areas are net: openings (IfcRelVoidsElement) are cut from their hosts by the geometry extractor.
+    /// Hosts whose quantity sets give only gross values are measured on the net geometry; gross values stay in
+    /// <see cref="ElementQuantities.GrossVolume"/> and <see cref="ElementQuantities.GrossArea"/>.
+    /// </remarks>
     public static QuantityTakeoff Compute(IfcModel model, ModelGeometry? geometry = null, bool preferIfcQuantities = true)
     {
         ArgumentNullException.ThrowIfNull(model);
         var elements = model.Elements;
         bool needGeometry = geometry is null && (!preferIfcQuantities || elements.Any(e => e.QuantitySets.Count == 0));
         if (needGeometry) geometry = IfcGeometryExtractor.ExtractModel(model);
+        else if (geometry is null)
+        {
+            // Hosts with openings but only gross base quantities: measure their net geometry.
+            var hosts = elements.Where(e => e.OpeningIds.Count > 0 && e.GetQuantity("NetVolume") is null).ToList();
+            if (hosts.Count > 0) geometry = new IfcGeometryExtractor(model).ExtractAll(hosts);
+        }
         var byId = geometry?.Elements.ToDictionary(g => g.Element.Id) ?? [];
         var list = new List<ElementQuantities>(elements.Count);
         foreach (var e in elements)
@@ -104,7 +132,7 @@ public sealed class QuantityTakeoff
         return new QuantityTakeoff(list);
     }
 
-    /// <summary>Quantities of one element.</summary>
+    /// <summary>Quantities of one element (net of subtracted openings; gross kept in the Gross* properties).</summary>
     public static ElementQuantities Measure(BimElement e, ElementGeometry? g, bool preferIfcQuantities = true)
     {
         var kind = Classify(e);
@@ -117,22 +145,37 @@ public sealed class QuantityTakeoff
             _ => AreaKind.SurfaceArea,
         };
         int fromQto = 0, fromGeo = 0;
+        // Geometry is net while the quantity set only has gross values: the geometry wins for net quantities.
+        bool geometryIsNet = g is not null && g.SubtractedOpenings > 0;
 
-        double? volume = preferIfcQuantities ? e.GetQuantity("NetVolume", "GrossVolume", "Volume") : null;
+        double? volume = null, grossVolume = null;
+        if (preferIfcQuantities)
+        {
+            volume = e.GetQuantity("NetVolume");
+            if (volume is null && !geometryIsNet) volume = e.GetQuantity("GrossVolume", "Volume");
+            grossVolume = e.GetQuantity("GrossVolume");
+        }
         if (volume is not null) fromQto++;
         else if (g is not null) { volume = Math.Abs(g.Mesh.Volume); fromGeo++; }
+        grossVolume ??= g is not null ? Math.Abs(g.GrossMesh.Volume) : e.OpeningIds.Count == 0 ? volume : null;
 
-        double? area = null;
+        double? area = null, grossArea = null;
         if (areaKind != AreaKind.None)
         {
             if (preferIfcQuantities)
-                area = areaKind switch
+            {
+                (string net, string gross, string? other) = areaKind switch
                 {
-                    AreaKind.SideArea => e.GetQuantity("NetSideArea", "GrossSideArea"),
-                    AreaKind.TopArea => e.GetQuantity("NetArea", "GrossArea"),
-                    AreaKind.OpeningArea => e.GetQuantity("Area"),
-                    _ => e.GetQuantity("NetSurfaceArea", "GrossSurfaceArea", "OuterSurfaceArea"),
+                    AreaKind.SideArea => ("NetSideArea", "GrossSideArea", (string?)null),
+                    AreaKind.TopArea => ("NetArea", "GrossArea", null),
+                    AreaKind.OpeningArea => ("Area", "Area", null),
+                    _ => ("NetSurfaceArea", "GrossSurfaceArea", "OuterSurfaceArea"),
                 };
+                area = e.GetQuantity(net);
+                if (area is null && (!geometryIsNet || areaKind == AreaKind.OpeningArea))
+                    area = other is null ? e.GetQuantity(gross) : e.GetQuantity(gross, other);
+                grossArea = e.GetQuantity(gross);
+            }
             if (area is null && areaKind == AreaKind.OpeningArea && e.Entity[8].IsNumber && e.Entity[9].IsNumber)
             {
                 double s = e.Model.LengthUnitScale;
@@ -142,15 +185,11 @@ public sealed class QuantityTakeoff
             else if (area is not null) fromQto++;
             else if (g is not null)
             {
-                area = areaKind switch
-                {
-                    AreaKind.SideArea => SideArea(g.Mesh),
-                    AreaKind.TopArea => TopArea(g.Mesh),
-                    AreaKind.OpeningArea => SideArea(g.Mesh),
-                    _ => g.Mesh.SurfaceArea,
-                };
+                area = MeasureArea(areaKind, g.Mesh);
                 fromGeo++;
             }
+            grossArea ??= g is not null && areaKind != AreaKind.OpeningArea ? MeasureArea(areaKind, g.GrossMesh)
+                : e.OpeningIds.Count == 0 ? area : null;
         }
 
         double? length = null;
@@ -169,8 +208,20 @@ public sealed class QuantityTakeoff
             : fromQto > 0 ? QuantitySource.ElementQuantity
             : fromGeo > 0 ? QuantitySource.Geometry
             : QuantitySource.None;
-        return new ElementQuantities(e.Id, e.GlobalId, e.Name, e.IfcType, e.StoreyName, e.Material, volume, area, areaKind, length, 1, source);
+        return new ElementQuantities(e.Id, e.GlobalId, e.Name, e.IfcType, e.StoreyName, e.Material, volume, area, areaKind, length, 1, source)
+        {
+            GrossVolume = grossVolume,
+            GrossArea = grossArea,
+        };
     }
+
+    private static double MeasureArea(AreaKind kind, Mesh mesh) => kind switch
+    {
+        AreaKind.SideArea => SideArea(mesh),
+        AreaKind.TopArea => TopArea(mesh),
+        AreaKind.OpeningArea => SideArea(mesh),
+        _ => mesh.SurfaceArea,
+    };
 
     /// <summary>Area of upward-facing triangles (normal z &gt; 0.7), i.e. the plan top area (m²).</summary>
     public static double TopArea(Mesh mesh)
@@ -228,7 +279,11 @@ public sealed class QuantityTakeoff
     /// <summary>Groups items by a key.</summary>
     public IReadOnlyList<QuantityGroup> GroupBy(Func<ElementQuantities, string?> key) =>
         Items.GroupBy(i => key(i) ?? "(none)")
-            .Select(g => new QuantityGroup(g.Key, g.Sum(i => i.Count), g.Sum(i => i.Volume ?? 0), g.Sum(i => i.Area ?? 0), g.Sum(i => i.Length ?? 0)))
+            .Select(g => new QuantityGroup(g.Key, g.Sum(i => i.Count), g.Sum(i => i.Volume ?? 0), g.Sum(i => i.Area ?? 0), g.Sum(i => i.Length ?? 0))
+            {
+                GrossVolume = g.Sum(i => i.GrossVolume ?? i.Volume ?? 0),
+                GrossArea = g.Sum(i => i.GrossArea ?? i.Area ?? 0),
+            })
             .OrderBy(g => g.Key, StringComparer.Ordinal)
             .ToList();
 
@@ -245,7 +300,11 @@ public sealed class QuantityTakeoff
     public IReadOnlyList<QuantityGroup> ByStoreyAndType() => GroupBy(i => $"{i.Storey ?? "(none)"} / {i.IfcType}");
 
     /// <summary>Grand total over all items.</summary>
-    public QuantityGroup Total => new("Total", Items.Sum(i => i.Count), Items.Sum(i => i.Volume ?? 0), Items.Sum(i => i.Area ?? 0), Items.Sum(i => i.Length ?? 0));
+    public QuantityGroup Total => new("Total", Items.Sum(i => i.Count), Items.Sum(i => i.Volume ?? 0), Items.Sum(i => i.Area ?? 0), Items.Sum(i => i.Length ?? 0))
+    {
+        GrossVolume = Items.Sum(i => i.GrossVolume ?? i.Volume ?? 0),
+        GrossArea = Items.Sum(i => i.GrossArea ?? i.Area ?? 0),
+    };
 
     /// <summary>Per-element CSV (SI units).</summary>
     public string ToCsv()

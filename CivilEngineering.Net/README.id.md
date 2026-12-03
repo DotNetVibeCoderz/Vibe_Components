@@ -36,21 +36,23 @@ Console.WriteLine($"{ClashDetector.Detect(office).HardCount} hard clash");
 
 ## Paket
 
-Semua paket bernama `CivilEngineering.<Modul>`. Library-nya hanya memakai base class library .NET.
+Semua paket bernama `CivilEngineering.<Modul>`. Library inti hanya memakai base class library .NET; adapter `Integrations.*` membawa paket dari ekosistemnya masing-masing.
 
 | Modul | Isi |
 |---|---|
 | [`Core`, `Geometry`](docs/id/core-geometry.md) | Satuan dengan cek dimensi (SI, kgf, imperial), aljabar padat dan sparse, NURBS, Delaunay/Voronoi, mesh |
-| [`BIM`](docs/id/bim.md) | Baca dan tulis IFC2x3/IFC4/IFC4x3, query, deteksi clash, hitung volume, glTF dan 3D Tiles |
+| [`BIM`](docs/id/bim.md) | Baca dan tulis IFC2x3/IFC4/IFC4x3, bukaan dipotong dengan CSG mesh, query, deteksi clash, hitung volume bersih dan kotor, glTF dan 3D Tiles |
 | [`CAD`, `Visualization`](docs/id/cad-visualization.md) | DXF, glTF/GLB, Three.js, grafik dan gambar SVG, peta warna |
 | [`GIS`](docs/id/gis.md) | UTM, TM-3 dan Web Mercator, GeoJSON, analisis DEM, kontur, NDVI, point cloud LAS |
-| [`Structural`](docs/id/structural.md) | FEM rangka 3D, P-Delta, modal, respons spektrum (SNI 1726), cek beton (SNI 2847) dan baja (SNI 1729, EC3) |
+| [`Structural`](docs/id/structural.md) | FEM rangka dan shell 3D, balok Timoshenko, diafragma kaku, P-Delta, modal, respons spektrum (SNI 1726), pushover dengan metode N2, cek beton (SNI 2847) dan baja (SNI 1729, EC3) |
 | [`Hydrology`](docs/id/hydrology.md) | Frekuensi hujan, IDF, rasional, SCS, Nakayasu, DAS, banjir 2D, irigasi FAO-56 dan KP-01 |
 | [`Environment`](docs/id/environment.md) | Lintasan matahari, bayangan, pencahayaan alami, OTTV (SNI 6389), zona termal, angin, GREENSHIP/LEED/BREEAM |
 | [`Transport`](docs/id/transport.md) | Alinyemen, galian-timbunan, AASHTO 93, PKJI 2014, Webster, simulasi dan pembebanan lalu lintas |
 | [`DigitalTwin`](docs/id/digital-twin.md) | Twin DTDL, MQTT 3.1.1, alert, frekuensi alami, fatik rainflow |
 | [`AI`, `Agents`](docs/id/ai-agents.md) | Claude, OpenAI-compatible, Azure OpenAI, Gemini dan Ollama; tool calling, RAG offline, tujuh agent teknik |
-| [`Rust.Native`](docs/id/native.md) | Solver sparse, kernel terrain dan point cloud dalam Rust, dengan fallback managed |
+| [`Rust.Native`](docs/id/native.md) | Solver sparse, kernel terrain dan point cloud dalam Rust; solver GPU (wgpu) untuk FEM dan angin; fallback managed |
+| [`Cluster`](docs/id/cluster.md) | Simulasi terdistribusi: sebaran kasus beban, banjir Monte Carlo, sweep; koordinator multi-tenant dengan berkas Docker dan Kubernetes |
+| [`Integrations.*`](docs/id/integrations.md) | NetTopologySuite, Semantic Kernel/MEAI, MQTTnet, SQLite/PostGIS/DuckDB, Azure Digital Twins dan Event Hubs, GeoPandas.Net |
 
 ## CLI, MCP, template
 
@@ -72,7 +74,7 @@ claude mcp add cenet -- cenet mcp
 
 ## Galeri
 
-38 sampel dengan input yang bisa diubah dan kode C# yang menghasilkan setiap jawaban, dalam bahasa Inggris dan Indonesia. [Tentang galeri](docs/id/gallery.md).
+43 sampel dengan input yang bisa diubah dan kode C# yang menghasilkan setiap jawaban, dalam bahasa Inggris dan Indonesia. [Tentang galeri](docs/id/gallery.md).
 
 ```bash
 dotnet run -c Release --project gallery/CivilEngineering.Gallery.Web        # Blazor + Three.js
@@ -83,6 +85,7 @@ dotnet run -c Release --project gallery/CivilEngineering.Gallery.Desktop    # Av
 |---|---|
 | ![IFC](docs/screenshots/web-ifc-viewer.png) | ![Structure](docs/screenshots/web-portal-frame.png) |
 | ![Flood](docs/screenshots/web-flood.png) | ![Twin](docs/screenshots/web-bridge-twin-dark.png) |
+| ![Smart district](docs/screenshots/web-smart-district.png) | ![Pushover](docs/screenshots/web-pushover.png) |
 | ![Galeri desktop](docs/screenshots/desktop-ifc-viewer.png) | ![Galeri desktop](docs/screenshots/desktop-watershed-id-dark.png) |
 
 ## Build dari kode sumber

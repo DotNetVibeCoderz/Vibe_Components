@@ -75,6 +75,19 @@ File.WriteAllText("slab.obj", solid.ToObj("slab"));
 File.WriteAllBytes("slab.stl", solid.ToStlBinary());
 ```
 
+Operasi boolean (`MeshBoolean`) bekerja pada benda pejal tertutup. Operasi ini memakai pohon BSP dengan toleransi, bawaannya 10 µm, dan menghasilkan mesh tertutup yang menghadap ke luar:
+
+```csharp
+Mesh wall = MeshBuilder.Box(new Vec3(0, 0, 0), new Vec3(5, 0.2, 3));
+Mesh door = MeshBuilder.Box(new Vec3(1, -0.1, 0), new Vec3(0.9, 0.4, 2.1));
+Mesh sleeve = MeshBuilder.Cylinder(0.05, 1).Transform(Mat4.Translation(new Vec3(3.5, 0.1, -0.5)));
+Mesh cut = wall.Subtract(door).Subtract(MeshBuilder.Box(new Vec3(3, -1, 2), new Vec3(1, 2, 2)));
+Console.WriteLine($"Net wall {cut.Volume:F3} m3, closed: {cut.IsClosed}");
+Console.WriteLine($"Union {wall.Union(sleeve).Volume:F3} m3, intersection {wall.Intersect(sleeve).Volume:F4} m3");
+```
+
+Bidang yang berimpit, misalnya bukaan yang rata dengan kedua muka dinding, ditangani lewat toleransi. Setelah itu titik-titik dilas dan sambungan-T diperbaiki, sehingga hasilnya memenuhi `IsClosed`. Operand yang kotak pembatasnya tidak bertumpuk tidak perlu melewati pohon sama sekali.
+
 ## Kurva
 
 ```csharp
@@ -120,13 +133,13 @@ Console.WriteLine(tree.Nearest(new Vec3(90, 70, 13)));
 | `Vec2`, `Vec3`, `Mat4`, `Angle` | Nilai geometri berpresisi ganda |
 | `DenseMatrix`, `SparseMatrix`, `LinearSolvers`, `EigenSolvers` | Aljabar linear numerik |
 | `Polygon2`, `Polyline3`, `BoundingBox2`, `BoundingBox3`, `Plane`, `Ray3` | Primitif |
-| `Mesh`, `MeshBuilder` | Mesh segitiga, benda pejal dasar, OBJ dan STL |
+| `Mesh`, `MeshBuilder`, `MeshBoolean` | Mesh segitiga, benda pejal dasar, CSG (gabung, kurang, iris), OBJ dan STL |
 | `DelaunayTriangulation`, `Voronoi`, `ConvexHull`, `EarClipping` | Triangulasi dan pembagian bidang |
 | `KdTree3`, `BoundingVolumeHierarchy<T>` | Pencarian tetangga terdekat dan tumpang tindih |
 
 ## Batasan
 
-- Belum ada permukaan NURBS dan operasi boolean pada benda pejal.
+- Belum ada permukaan NURBS. `MeshBoolean` memerlukan masukan tertutup dengan orientasi konsisten. Mesh terbuka atau yang memotong dirinya sendiri memberi hasil yang tidak terdefinisi. Biayanya bertambah dengan jumlah muka yang terpotong, jadi kurangkan bukaan per elemen, bukan sekaligus untuk seluruh model.
 - `Polygon2` mengharapkan ring sederhana. Ring yang memotong dirinya sendiri tidak diperbaiki.
 - Ear clipping berkompleksitas O(n²). Cocok untuk tapak bangunan dan pelat, bukan untuk batas dengan ribuan titik.
 - `LinearSolvers.SolveConjugateGradient` memerlukan matriks simetris definit positif. Untuk penyelesaian berulang dengan matriks yang sama, gunakan `SparseSpdFactor` dari [Kernel native](native.md).

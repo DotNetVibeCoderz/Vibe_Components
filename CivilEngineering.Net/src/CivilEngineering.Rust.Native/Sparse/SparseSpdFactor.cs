@@ -14,11 +14,24 @@ namespace CivilEngineering.Rust.Native.Sparse;
 /// diagonal are ignored. A matrix that is not positive definite raises
 /// <see cref="SingularMatrixException"/> whose <see cref="SingularMatrixException.PivotIndex"/> is the
 /// failing equation in the caller's numbering (for a stiffness matrix: an unrestrained DOF).
+/// <para>
+/// With <see cref="SolverBackend.Gpu"/>, or with <see cref="SolverBackend.Auto"/> for systems of at
+/// least <see cref="GpuKernels.AutoMinimumEquations"/> equations when a GPU is available, no factor is
+/// computed: the matrix is uploaded to the GPU and every solve runs <see cref="GpuPcgSolver"/>
+/// (single-precision PCG with double-precision refinement to <see cref="GpuKernels.SolverTolerance"/>).
+/// If the GPU cannot take the matrix or a solve stalls, the direct factor is computed on the CPU and
+/// used instead, so results always meet the tolerance; a singular matrix is then reported by
+/// <see cref="SingularMatrixException"/> from the solve rather than from <c>Factor</c>.
+/// </para>
 /// </remarks>
 public sealed class SparseSpdFactor : IDisposable
 {
     private readonly ManagedSkyline? _managed;
     private nint _native;
+    private readonly GpuPcgSolver? _gpu;
+    private readonly (int[] RowPointers, int[] ColumnIndices, double[] Values, bool Reorder)? _matrix;
+    private SparseSpdFactor? _fallback;
+    private readonly Lock _fallbackLock = new();
 
     private SparseSpdFactor(int n, ManagedSkyline? managed, nint native)
     {
@@ -27,18 +40,35 @@ public sealed class SparseSpdFactor : IDisposable
         _native = native;
     }
 
+    private SparseSpdFactor(int n, GpuPcgSolver gpu, int[] rowPointers, int[] columnIndices, double[] values, bool reorder)
+    {
+        Size = n;
+        _gpu = gpu;
+        _matrix = (rowPointers, columnIndices, values, reorder);
+    }
+
+    /// <summary>True when solves run on the GPU (<see cref="SolverBackend.Gpu"/>) rather than with a Cholesky factor.</summary>
+    public bool IsGpu => _gpu is not null;
+
+    /// <summary>Convergence record of the most recent GPU solve (null for direct factors or before the first solve).</summary>
+    public GpuSolveStatistics? LastGpuStatistics { get; private set; }
+
+    /// <summary>True when the GPU path gave up and solves now use the CPU direct factor.</summary>
+    public bool UsedCpuFallback => _fallback is not null;
+
     /// <summary>Order n of the factored matrix.</summary>
     public int Size { get; }
 
     /// <summary>True when the factor lives in the Rust library.</summary>
     public bool IsNative => _managed is null;
 
-    /// <summary>Number of stored factor entries (envelope plus diagonal), a measure of fill.</summary>
+    /// <summary>Number of stored factor entries (envelope plus diagonal), a measure of fill. For a GPU solver: the stored matrix entries.</summary>
     public long ProfileSize
     {
         get
         {
             if (_managed is not null) return _managed.Profile;
+            if (_matrix is { } m) return _fallback?.ProfileSize ?? m.Values.Length;
             ThrowIfDisposed();
             return NativeMethods.SpdProfile(_native);
         }
@@ -55,6 +85,22 @@ public sealed class SparseSpdFactor : IDisposable
         SolverBackend backend = SolverBackend.Auto, bool reorder = true)
     {
         ManagedSkyline.Validate(n, rowPointers, columnIndices, values);
+        var resolved = NativeKernels.Resolve(backend);
+        if (n > 0 && (resolved == SolverBackend.Gpu || (resolved == SolverBackend.Auto && GpuKernels.AutoUsesGpu(n))) && GpuKernels.IsAvailable)
+        {
+            try
+            {
+                var gpu = GpuPcgSolver.Create(n, rowPointers, columnIndices, values);
+                return new SparseSpdFactor(n, gpu, rowPointers.ToArray(), columnIndices.ToArray(), values.ToArray(), reorder);
+            }
+            catch (NativeKernelException)
+            {
+                // Too large for the adapter or not positive on the diagonal: the direct solver decides.
+            }
+            catch (ArgumentException)
+            {
+            }
+        }
         if (!NativeKernels.UseNative(backend))
             return new SparseSpdFactor(n, ManagedSkyline.Factor(n, rowPointers, columnIndices, values, reorder), 0);
 
@@ -85,6 +131,7 @@ public sealed class SparseSpdFactor : IDisposable
     public unsafe int[] GetPermutation()
     {
         if (_managed is not null) return _managed.Permutation;
+        if (_gpu is not null) return _fallback?.GetPermutation() ?? [.. Enumerable.Range(0, Size)];
         ThrowIfDisposed();
         var p = new int[Size];
         fixed (int* pp = p) NativeKernels.ThrowOnStatus(NativeMethods.SpdPermutation(_native, pp), "Reading the permutation");
@@ -111,6 +158,11 @@ public sealed class SparseSpdFactor : IDisposable
         ArgumentOutOfRangeException.ThrowIfNegative(count);
         long len = (long)Size * count;
         if (b.Length < len || x.Length < len) throw new ArgumentException($"Buffers must hold {count} vectors of length {Size}.");
+        if (_gpu is not null)
+        {
+            SolveGpu(b[..(int)len], x[..(int)len], count);
+            return;
+        }
         if (_managed is not null)
         {
             if (count >= 4 && Size >= 2000)
@@ -141,13 +193,45 @@ public sealed class SparseSpdFactor : IDisposable
             NativeKernels.ThrowOnStatus(NativeMethods.SpdSolve(_native, pb, px, count), "Sparse triangular solve");
     }
 
-    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_managed is null && _native == 0, this);
+    private void SolveGpu(ReadOnlySpan<double> b, Span<double> x, int count)
+    {
+        if (count == 0 || Size == 0) return;
+        if (_fallback is null)
+        {
+            try
+            {
+                bool ok = _gpu!.TrySolve(b, x, out var stats, count);
+                LastGpuStatistics = stats;
+                if (ok) return;
+            }
+            catch (NativeKernelException)
+            {
+                // Device error: continue on the CPU.
+            }
+        }
+        Fallback().SolveMany(b, x, count);
+    }
 
-    /// <summary>Releases the native factor (no-op for the managed backend).</summary>
+    private SparseSpdFactor Fallback()
+    {
+        lock (_fallbackLock)
+        {
+            if (_fallback is not null) return _fallback;
+            var (rp, ci, v, reorder) = _matrix!.Value;
+            _fallback = Factor(Size, rp, ci, v, NativeKernels.IsAvailable ? SolverBackend.Native : SolverBackend.Managed, reorder);
+            return _fallback;
+        }
+    }
+
+    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(_managed is null && _gpu is null && _native == 0, this);
+
+    /// <summary>Releases the native factor or the GPU buffers (no-op for the managed backend).</summary>
     public void Dispose()
     {
         var h = Interlocked.Exchange(ref _native, 0);
         if (h != 0) NativeMethods.SpdFree(h);
+        _gpu?.Dispose();
+        _fallback?.Dispose();
         GC.SuppressFinalize(this);
     }
 

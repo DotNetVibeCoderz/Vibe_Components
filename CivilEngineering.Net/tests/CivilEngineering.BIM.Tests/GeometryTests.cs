@@ -124,23 +124,90 @@ public class GeometryTests
         Assert.Equal(2, g.SweepLength!.Value, 9);
     }
 
+    // 0.1.0 reduced every clipping to its first operand (volume 6, flagged). Booleans are now evaluated by CSG;
+    // the first-operand fallback is kept (and flagged) only when evaluation is disabled or impossible.
+    private const string ClippedWall = """
+        #30=IFCWALL('1AAAAAAAAAAAAAAAAAAAAA',$,'Clipped',$,$,$,#31,$,$);
+        #31=IFCPRODUCTDEFINITIONSHAPE($,$,(#32));
+        #32=IFCSHAPEREPRESENTATION(#2,'Body','Clipping',(#33));
+        #33=IFCBOOLEANCLIPPINGRESULT(.DIFFERENCE.,#38,#40);
+        #38=IFCEXTRUDEDAREASOLID(#39,#10,#12,3.);
+        #39=IFCRECTANGLEPROFILEDEF(.AREA.,$,#13,2.,1.);
+        #40=IFCHALFSPACESOLID(#41,.F.);
+        #41=IFCPLANE(#42);
+        #42=IFCAXIS2PLACEMENT3D(#43,#44,$);
+        #43=IFCCARTESIANPOINT((0.,0.,2.));
+        #44=IFCDIRECTION((0.,0.,1.));
+        """;
+
     [Fact]
-    public void BooleanClippingIsFlaggedAndUsesFirstOperand()
+    public void BooleanClippingWithHalfSpaceIsEvaluated()
     {
-        var m = IfcModel.Parse(Wrap("IFC4", Common + """
-            #30=IFCWALL('1AAAAAAAAAAAAAAAAAAAAA',$,'Clipped',$,$,$,#31,$,$);
-            #31=IFCPRODUCTDEFINITIONSHAPE($,$,(#32));
-            #32=IFCSHAPEREPRESENTATION(#2,'Body','Clipping',(#33));
-            #33=IFCBOOLEANCLIPPINGRESULT(.DIFFERENCE.,#38,#40);
-            #38=IFCEXTRUDEDAREASOLID(#39,#10,#12,3.);
-            #39=IFCRECTANGLEPROFILEDEF(.AREA.,$,#13,2.,1.);
-            #40=IFCHALFSPACESOLID(#41,.F.);
-            #41=IFCPLANE(#10);
-            """));
-        var g = Single(m, "Clipped");
+        // AgreementFlag .F.: the plane normal (+Z at z = 2) points into the half-space material, so DIFFERENCE
+        // cuts the 2 x 1 x 3 block at z = 2 (IFC4 IfcHalfSpaceSolid): V = 2 x 1 x 2 = 4.
+        var g = Single(IfcModel.Parse(Wrap("IFC4", Common + ClippedWall)), "Clipped");
+        Assert.Equal(4, g.Mesh.Volume, 9);
+        Assert.Equal(2, g.Bounds.Max.Z, 9);
+        Assert.True(g.Mesh.IsClosed);
+        Assert.False(g.IsApproximate);
+
+        // .T.: material below the plane, the block keeps its top 1 m.
+        var t = Single(IfcModel.Parse(Wrap("IFC4", Common + ClippedWall.Replace("IFCHALFSPACESOLID(#41,.F.)", "IFCHALFSPACESOLID(#41,.T.)"))), "Clipped");
+        Assert.Equal(2, t.Mesh.Volume, 9);
+        Assert.Equal(2, t.Bounds.Min.Z, 9);
+    }
+
+    [Fact]
+    public void BooleanClippingFallbackIsFlaggedAndUsesFirstOperand()
+    {
+        var m = IfcModel.Parse(Wrap("IFC4", Common + ClippedWall));
+        var e = m.Elements.Single(x => x.Name == "Clipped");
+        var g = new IfcGeometryExtractor(m, new GeometryOptions { EvaluateBooleans = false }).Extract(e)!;
         Assert.Equal(6, g.Mesh.Volume, 9);
         Assert.Contains(g.Issues, i => i.Kind == GeometryIssueKind.Approximated && i.EntityType == "IfcBooleanClippingResult");
         Assert.True(g.IsApproximate);
+    }
+
+    [Fact]
+    public void PolygonalBoundedHalfSpaceAndSolidOperands()
+    {
+        // Wall 4 x 0.2 x 3 clipped by a polygonal bounded half space: plane z = 2 (material above), bounded in
+        // plan by the square x in [0, 2], y in [-1, 1]: removes 2 x 0.2 x 1 = 0.4. A block (IfcCsgSolid) is then
+        // subtracted (0.5 x 0.2 x 0.5 = 0.05) and the result intersected with a 3 m long block.
+        var m = IfcModel.Parse(Wrap("IFC4", Common + """
+            #30=IFCWALL('1AAAAAAAAAAAAAAAAAAAAA',$,'Poly',$,$,$,#31,$,$);
+            #31=IFCPRODUCTDEFINITIONSHAPE($,$,(#32));
+            #32=IFCSHAPEREPRESENTATION(#2,'Body','CSG',(#60));
+            #33=IFCBOOLEANCLIPPINGRESULT(.DIFFERENCE.,#38,#40);
+            #38=IFCEXTRUDEDAREASOLID(#39,#10,#12,3.);
+            #39=IFCRECTANGLEPROFILEDEF(.AREA.,$,#45,4.,0.2);
+            #45=IFCAXIS2PLACEMENT2D(#46,$);
+            #46=IFCCARTESIANPOINT((2.,0.));
+            #40=IFCPOLYGONALBOUNDEDHALFSPACE(#41,.F.,#10,#47);
+            #41=IFCPLANE(#42);
+            #42=IFCAXIS2PLACEMENT3D(#43,#44,$);
+            #43=IFCCARTESIANPOINT((0.,0.,2.));
+            #44=IFCDIRECTION((0.,0.,1.));
+            #47=IFCPOLYLINE((#48,#49,#50,#51,#48));
+            #48=IFCCARTESIANPOINT((0.,-1.));
+            #49=IFCCARTESIANPOINT((2.,-1.));
+            #50=IFCCARTESIANPOINT((2.,1.));
+            #51=IFCCARTESIANPOINT((0.,1.));
+            #52=IFCBOOLEANRESULT(.DIFFERENCE.,#33,#53);
+            #53=IFCBLOCK(#54,0.5,1.,0.5);
+            #54=IFCAXIS2PLACEMENT3D(#55,$,$);
+            #55=IFCCARTESIANPOINT((3.,-0.5,0.));
+            #60=IFCBOOLEANRESULT(.INTERSECTION.,#52,#61);
+            #61=IFCBLOCK(#62,3.,1.,5.);
+            #62=IFCAXIS2PLACEMENT3D(#63,$,$);
+            #63=IFCCARTESIANPOINT((1.,-0.5,-1.));
+            """));
+        var g = Single(m, "Poly");
+        // Intersection keeps x in [1, 4]: full 0.2 x 3 section minus the clipped corner x in [1, 2] (1 x 0.2 x 1)
+        // minus the block x in [3, 3.5] (0.5 x 0.2 x 0.5).
+        Assert.Equal(3 * 0.2 * 3 - 0.2 - 0.05, g.Mesh.Volume, 9);
+        Assert.True(g.Mesh.IsClosed);
+        Assert.False(g.IsApproximate);
     }
 
     [Fact]

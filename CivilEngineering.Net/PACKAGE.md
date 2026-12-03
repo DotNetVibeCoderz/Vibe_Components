@@ -10,11 +10,13 @@ Made by Gravicode Studios, led by Kang Fadhil (*Dibuat oleh Gravicode Studios di
 | `CivilEngineering.Core` / `.Geometry` | Dimension-checked units (SI, kgf, imperial), linear algebra, polygons, NURBS, Delaunay/Voronoi, meshes |
 | `CivilEngineering.BIM` / `.CAD` | IFC2x3/4/4.3 read and write, queries, clash detection, quantity takeoff, glTF and 3D Tiles; DXF |
 | `CivilEngineering.GIS` / `.Hydrology` | CRS, GeoJSON, DEM and LiDAR; rainfall frequency, IDF, Nakayasu, watersheds, 2D flood, irrigation |
-| `CivilEngineering.Structural` | 3D frame FEM, P-Delta, modal and response spectrum (SNI 1726), concrete and steel checks (SNI 2847 / 1729) |
+| `CivilEngineering.Structural` | 3D frame and shell FEM, P-Delta, modal and response spectrum (SNI 1726), pushover (N2), concrete and steel checks (SNI 2847 / 1729) |
 | `CivilEngineering.Environment` / `.Transport` | Solar, shadows, OTTV, wind, GREENSHIP; alignments, earthwork, pavement, signals, traffic simulation |
 | `CivilEngineering.DigitalTwin` | DTDL twins, MQTT, alerts, frequency identification, fatigue |
 | `CivilEngineering.AI` / `.Agents` | Claude, OpenAI-compatible, Azure, Gemini and Ollama clients; RAG; engineering agents |
-| `CivilEngineering.Visualization` / `.Rust.Native` | glTF, Three.js, SVG charts; Rust kernels with a managed fallback |
+| `CivilEngineering.Visualization` / `.Rust.Native` | glTF, Three.js, SVG charts; Rust and GPU (wgpu) kernels with a managed fallback |
+| `CivilEngineering.Cluster` | Distributed simulation: load cases, Monte Carlo floods, parameter sweeps, multi-tenant coordinator |
+| `CivilEngineering.Integrations.*` | NetTopologySuite, Semantic Kernel/MEAI, MQTTnet, SQLite/PostGIS/DuckDB, Azure Digital Twins/Event Hubs, GeoPandas.Net |
 | `CivilEngineering.Cli` / `.Templates` | The `cenet` tool with an MCP server; `dotnet new` templates |
 
 ```bash

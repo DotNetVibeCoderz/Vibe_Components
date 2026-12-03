@@ -14,6 +14,14 @@ public enum SolverBackend
 
     /// <summary>Require the Rust library; throws <see cref="NativeKernelException"/> if it is missing.</summary>
     Native,
+
+    /// <summary>
+    /// Use the GPU kernel where one exists (sparse SPD solve: GPU preconditioned conjugate gradient
+    /// with double-precision refinement, see <see cref="GpuKernels"/>). Without a usable GPU, or for
+    /// kernels that have no GPU version, it behaves like <see cref="Auto"/>; it never throws for a
+    /// missing GPU.
+    /// </summary>
+    Gpu,
 }
 
 /// <summary>Raised when the native library is required but unavailable, or reports an error.</summary>
@@ -35,7 +43,8 @@ public static class NativeKernels
     private static readonly Lazy<(bool Ok, string? Version, string? Error)> Probe = new(ProbeLibrary, LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>ABI revision this assembly was compiled against.</summary>
-    public const int ExpectedAbiVersion = 1;
+    /// <remarks>2 since 0.2.0 (adds the GPU entry points); a library with another ABI is not used.</remarks>
+    public const int ExpectedAbiVersion = 2;
 
     /// <summary>True when the Rust library was found, loaded and has the expected ABI.</summary>
     public static bool IsAvailable => Probe.Value.Ok;
@@ -65,9 +74,12 @@ public static class NativeKernels
             SolverBackend.Native => IsAvailable
                 ? true
                 : throw new NativeKernelException($"The native library '{NativeMethods.PlatformFileName}' is not available: {UnavailableReason}"),
-            _ => IsAvailable,
+            _ => IsAvailable, // Auto and Gpu (the CPU part of a GPU request)
         };
     }
+
+    /// <summary>The backend that <see cref="SolverBackend.Auto"/> stands for (<see cref="DefaultBackend"/> substituted).</summary>
+    internal static SolverBackend Resolve(SolverBackend backend) => backend == SolverBackend.Auto ? DefaultBackend : backend;
 
     private static (bool, string?, string?) ProbeLibrary()
     {
@@ -96,6 +108,9 @@ public static class NativeKernels
             NativeMethods.StatusPanic => "internal error (panic caught at the FFI boundary)",
             NativeMethods.StatusNullPointer => "null pointer",
             NativeMethods.StatusNotPositiveDefinite => "matrix not positive definite",
+            NativeMethods.StatusGpuUnavailable => "GPU unavailable",
+            NativeMethods.StatusGpuError => "GPU error",
+            NativeMethods.StatusNotConverged => "not converged",
             _ => $"status {status}",
         };
         throw new NativeKernelException($"{operation} failed in the native library: {what}.", status);

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>NetTopologySuite adapter for CivilEngineering.Net: convert GIS geometries to and from NTS for overlay, union, buffer and validity operations.</Description>
+    <!-- NetTopologySuite is not annotated for trimming. -->
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.GIS\CivilEngineering.GIS.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="NetTopologySuite" />
+    <PackageReference Include="NetTopologySuite.Features" />
+  </ItemGroup>
+</Project>

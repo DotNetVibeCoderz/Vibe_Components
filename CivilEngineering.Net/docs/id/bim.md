@@ -111,6 +111,25 @@ File.WriteAllText("takeoff.csv", takeoff.ToCsv());
 
 `Compute` mengutamakan kuantitas yang tersimpan di berkas (`Qto_*BaseQuantities`) dan mengukur mesh bila datanya tidak ada. `ElementQuantities.Source` menunjukkan sumber yang dipakai. Gunakan `preferIfcQuantities: false` agar selalu diukur dari geometri.
 
+### Bukaan dan operasi boolean
+
+Ekstraktor memotong setiap `IfcOpeningElement` (yang terhubung lewat `IfcRelVoidsElement`) dari elemen induknya dengan CSG mesh, sehingga `ElementGeometry.Mesh` adalah badan neto. Badan tanpa bukaan tetap tersedia sebagai `GrossMesh`. `IfcBooleanResult` dan `IfcBooleanClippingResult` juga dievaluasi, untuk `DIFFERENCE`, `INTERSECTION`, dan `UNION`. Operand setengah ruang (`IfcHalfSpaceSolid`, `IfcBoxedHalfSpace`, dan `IfcPolygonalBoundedHalfSpace` pada `IfcPlane`) dipotong sebagai kotak besar yang terbatas.
+
+```csharp
+ElementGeometry window = geometry.Elements.First(e => e.SubtractedOpenings > 0);
+Console.WriteLine($"{window.Element.Name}: gross {window.GrossMesh.Volume:F3} m3, net {window.Mesh.Volume:F3} m3");
+
+ElementQuantities host = takeoff.Items.First(i => i.ElementId == window.Element.Id);
+Console.WriteLine($"Net {host.Volume:F3} of {host.GrossVolume:F3} m3, net side area {host.Area:F2} of {host.GrossArea:F2} m2");
+
+var shaft = new IfcBuilder("Shaft", IfcLengthUnit.Metre);
+IfcHandle level = shaft.AddStorey("L1", 0);
+IfcHandle floor = shaft.AddSlab(level, Polygon2.Rectangle(8, 6), 0.2);
+shaft.AddSlabOpening(floor, Polygon2.Rectangle(2, 1.5, new Vec2(3, 2)), "Riser");
+```
+
+Karena itu perhitungan volume melaporkan volume dan luas neto. Bila berkas hanya menyimpan base quantities bruto untuk elemen induk yang berbukaan, nilai neto diukur pada geometri yang sudah dipotong, sedangkan `GrossVolume` dan `GrossArea` menyimpan nilai bruto. Elemen induk atau bukaan yang bukan solid tertutup tetap berbadan bruto dan mendapat catatan `OpeningsNotSubtracted`. Operasi boolean yang tidak dapat dievaluasi kembali ke operand pertamanya dan diberi tanda `Approximated`. Setel `GeometryOptions.SubtractOpenings` atau `EvaluateBooleans` ke false untuk kembali ke perilaku versi 0.1.
+
 ## Ekspor untuk viewer
 
 ```csharp
@@ -137,15 +156,15 @@ Setiap elemen menjadi satu node. GlobalId, tipe, lantai, dan propertinya masuk k
 | `BimQuery`, `QueryLanguage` | Query fluent dan teks |
 | `IfcGeometryExtractor`, `ModelGeometry`, `GeometryIssue` | Bentuk tertriangulasi dan diagnostik |
 | `ClashDetector`, `ClashRule`, `ClashReport` | Deteksi clash |
-| `QuantityTakeoff`, `QuantityGroup` | Kuantitas dan CSV |
+| `QuantityTakeoff`, `QuantityGroup`, `ElementQuantities` | Kuantitas neto dan bruto, CSV |
 | `BimExport`, `BimSceneBuilder`, `Tiles3D` | glTF, Three.js, dan 3D Tiles |
 | `StepFile`, `StepEntity`, `StepWriter` | Akses tingkat rendah ke berkas STEP apa pun |
 
 ## Batasan
 
-- Bukaan tidak dipotong dari dinding dan pelat. Elemen terkait mendapat catatan `OpeningsNotSubtracted`, dan kuantitas yang diukur dari geometrinya adalah nilai bruto.
-- Operasi boolean `DIFFERENCE` dan `INTERSECTION` hanya memakai operand pertama dan diberi tanda. `UNION` menggabungkan operandnya.
+- Bukaan dan operasi boolean memerlukan mesh operand yang tertutup. Bila tidak, badan bruto atau operand pertama dipertahankan dan diberi tanda. Setengah ruang harus berupa bidang datar. Permukaan dasar lengkung kembali ke operand pertama.
+- CSV kuantitas berisi nilai neto. Nilai bruto tersedia lewat `GrossVolume` dan `GrossArea`.
 - Ekstrusi meruncing dikonversi sebagai ekstrusi lurus dan diberi tanda.
 - Bentuk yang tidak didukung diganti kotak pembatas bila `FallbackToBoundingBox` aktif (bawaannya aktif). Selalu periksa `ModelGeometry.Issues` sebelum mengandalkan hasil clash atau pengukuran.
-- `IfcBuilder` mencakup dinding, pelat, kolom, balok, batang, duct, pipa, pintu, dan jendela. Gunakan `StepWriter` untuk entitas lain.
+- `IfcBuilder` mencakup dinding, pelat, kolom, balok, batang, duct, pipa, pintu, jendela, serta bukaan dinding dan pelat. Gunakan `StepWriter` untuk entitas lain.
 - ifcXML dan ifcZIP tidak dapat dibaca.

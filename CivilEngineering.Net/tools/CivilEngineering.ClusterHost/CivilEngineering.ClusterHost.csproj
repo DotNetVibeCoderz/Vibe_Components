@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <AssemblyName>CivilEngineering.ClusterHost</AssemblyName>
+    <Description>Coordinator and worker host of the CivilEngineering.Net distributed simulation cluster.</Description>
+    <!-- Trimming/AOT friendly: slim builder, RequestDelegate endpoints and source-generated JSON; let the analyzers prove it. -->
+    <EnableTrimAnalyzer>true</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>true</EnableAotAnalyzer>
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CivilEngineering.Cluster\CivilEngineering.Cluster.csproj" />
+  </ItemGroup>
+</Project>

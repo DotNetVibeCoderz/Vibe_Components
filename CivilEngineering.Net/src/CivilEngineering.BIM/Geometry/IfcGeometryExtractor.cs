@@ -97,7 +97,7 @@ public sealed class IfcGeometryExtractor
                 return (null, ctx.Issues);
             }
             var placement = product[5].TryGetRef(out int pl) ? Placement(pl, ctx) : Mat4.Identity;
-            var mesh = new Mesh();
+            var items = new List<Mesh>();
             Rgba? color = null;
             double sweep = 0;
             foreach (var rep in reps)
@@ -105,26 +105,98 @@ public sealed class IfcGeometryExtractor
                 {
                     var s = Item(item, ctx, 0);
                     if (s.Mesh.TriangleCount == 0) continue;
-                    mesh.Append(s.Mesh);
+                    items.Add(s.Mesh);
                     color ??= s.Color;
                     sweep = Math.Max(sweep, s.Sweep);
                 }
-            if (mesh.TriangleCount == 0)
+            if (items.Count == 0)
             {
                 ctx.Issue(product, GeometryIssueKind.NoRepresentation, "Representation produced no triangles.");
                 return (null, ctx.Issues);
             }
-            if (element.OpeningIds.Count > 0)
-                ctx.Issue(product, GeometryIssueKind.OpeningsNotSubtracted, $"{element.OpeningIds.Count} opening(s) not subtracted.");
             color ??= MaterialColor(element);
             var world = Mat4.Scale(_scale) * placement;
-            return (new ElementGeometry(element, mesh.Transform(world), color, sweep > 0 ? sweep * _scale : null, ctx.Issues), ctx.Issues);
+            var worldItems = items.Select(m => m.Transform(world)).ToList();
+            var gross = Merge(worldItems);
+
+            int openings = element.OpeningIds.Count, subtracted = 0;
+            Mesh net = gross;
+            if (openings > 0)
+            {
+                if (_options.SubtractOpenings)
+                {
+                    subtracted = SubtractOpenings(element, worldItems);
+                    if (subtracted > 0) net = Merge(worldItems);
+                }
+                if (subtracted < openings)
+                    ctx.Issue(product, GeometryIssueKind.OpeningsNotSubtracted, _options.SubtractOpenings
+                        ? $"{openings - subtracted} of {openings} opening(s) not subtracted (opening or host body not a closed solid, or CSG failed)."
+                        : $"{openings} opening(s) not subtracted.");
+            }
+            var geometry = new ElementGeometry(element, net, color, sweep > 0 ? sweep * _scale : null, ctx.Issues)
+            {
+                GrossMesh = gross,
+                SubtractedOpenings = subtracted,
+                UnsubtractedOpenings = openings - subtracted,
+            };
+            return (geometry, ctx.Issues);
         }
         catch (Exception ex) when (ex is InvalidCastException or InvalidDataException or ArgumentException or KeyNotFoundException or StepFormatException or InvalidOperationException)
         {
             ctx.Issue(product, GeometryIssueKind.Error, ex.Message);
             return (null, ctx.Issues);
         }
+    }
+
+    private static Mesh Merge(List<Mesh> meshes)
+    {
+        var m = new Mesh();
+        foreach (var x in meshes) m.Append(x);
+        return m;
+    }
+
+    /// <summary>
+    /// Cuts every opening (IfcRelVoidsElement → IfcOpeningElement body, world coordinates) from each closed item
+    /// body of the host. An opening counts as subtracted when every item it touches was cut successfully
+    /// (closed result, volume not increased). Returns the number of subtracted openings.
+    /// </summary>
+    private int SubtractOpenings(BimElement host, List<Mesh> worldItems)
+    {
+        double tol = _options.BooleanTolerance;
+        var closed = worldItems.Select(m => m.IsClosed).ToArray();
+        int done = 0;
+        foreach (int openingId in host.OpeningIds)
+        {
+            if (_model.GetElement(openingId) is not { } opening) continue;
+            var og = ExtractCore(opening).Geometry;
+            if (og is null || !og.Mesh.IsClosed) continue;
+            var cutter = og.Mesh;
+            var cb = cutter.Bounds;
+            bool ok = true;
+            var updated = new Mesh?[worldItems.Count];
+            for (int i = 0; i < worldItems.Count && ok; i++)
+            {
+                var item = worldItems[i];
+                if (!item.Bounds.Expand(tol).Intersects(cb)) continue;
+                if (!closed[i]) { ok = false; break; }
+                try
+                {
+                    var r = MeshBoolean.Subtract(item, cutter, tol);
+                    double v0 = Math.Abs(item.Volume), v1 = Math.Abs(r.Volume);
+                    if ((r.TriangleCount > 0 && !r.IsClosed) || v1 > v0 * (1 + 1e-9) + 1e-12) ok = false;
+                    else updated[i] = r;
+                }
+                catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IndexOutOfRangeException)
+                {
+                    ok = false;
+                }
+            }
+            if (!ok) continue;
+            for (int i = 0; i < worldItems.Count; i++)
+                if (updated[i] is { } u) worldItems[i] = u;
+            done++;
+        }
+        return done;
     }
 
     private static List<StepEntity> SelectRepresentations(StepEntity productShape)
@@ -336,19 +408,7 @@ public sealed class IfcGeometryExtractor
             }
             case "IFCBOOLEANRESULT":
             case "IFCBOOLEANCLIPPINGRESULT":
-            {
-                string op = item[0].AsEnum() ?? "DIFFERENCE";
-                var first = item.Ref(1) is { } f ? Item(f, ctx, depth + 1) : default;
-                if (op == "UNION" && item.Ref(2) is { } second)
-                {
-                    var b = Item(second, ctx, depth + 1);
-                    var mesh = first.Mesh ?? new Mesh();
-                    if (b.Mesh is not null) mesh.Append(b.Mesh);
-                    return new ItemShape(mesh, color ?? first.Color, Math.Max(first.Sweep, b.Sweep));
-                }
-                ctx.Issue(item, GeometryIssueKind.Approximated, $"Boolean {op} approximated by its first operand.");
-                return new ItemShape(first.Mesh ?? new Mesh(), color ?? first.Color, first.Sweep);
-            }
+                return Boolean(item, ctx, depth, color);
             case "IFCCSGSOLID":
                 return item.Ref(0) is { } root ? Item(root, ctx, depth + 1) with { Color = color } : new ItemShape(new Mesh(), color, 0);
             case "IFCBLOCK":
@@ -384,6 +444,126 @@ public sealed class IfcGeometryExtractor
             default:
                 return Fallback(item, ctx, color);
         }
+    }
+
+    // ------------------------------------------------------------------ booleans (CSG)
+
+    private static bool IsHalfSpace(string type) =>
+        type is "IFCHALFSPACESOLID" or "IFCBOXEDHALFSPACE" or "IFCPOLYGONALBOUNDEDHALFSPACE";
+
+    /// <summary>
+    /// IfcBooleanResult / IfcBooleanClippingResult (IFC4 8.8.3.4/8.8.3.5): DIFFERENCE, INTERSECTION and UNION evaluated
+    /// with <see cref="MeshBoolean"/>. Half-space second operands become bounded boxes large enough to contain the
+    /// first operand. Falls back to the first operand (DIFFERENCE/INTERSECTION, flagged) or to merged operands (UNION)
+    /// when an operand is not a closed solid or the result is not watertight.
+    /// </summary>
+    private ItemShape Boolean(StepEntity item, Context ctx, int depth, Rgba? color)
+    {
+        string op = item[0].AsEnum() ?? "DIFFERENCE";
+        var first = item.Ref(1) is { } f ? Item(f, ctx, depth + 1) : new ItemShape(new Mesh(), null, 0);
+        var firstMesh = first.Mesh ?? new Mesh();
+        var c = color ?? first.Color;
+        var secondEntity = item.Ref(2);
+        double tol = _options.BooleanTolerance / _scale; // model units
+
+        if (op == "UNION")
+        {
+            if (secondEntity is null || IsHalfSpace(secondEntity.Type))
+            {
+                ctx.Issue(item, GeometryIssueKind.Approximated, "Boolean UNION with a missing or half-space operand: first operand used.");
+                return first with { Mesh = firstMesh, Color = c };
+            }
+            var b = Item(secondEntity, ctx, depth + 1);
+            var bm = b.Mesh ?? new Mesh();
+            Mesh? u = null;
+            if (_options.EvaluateBooleans && firstMesh.IsClosed && bm.IsClosed) u = TryCsg(BooleanOperation.Union, firstMesh, bm, tol);
+            if (u is null)
+            {
+                u = new Mesh();
+                u.Append(firstMesh);
+                u.Append(bm);
+            }
+            return new ItemShape(u, c, Math.Max(first.Sweep, b.Sweep));
+        }
+
+        var operation = op == "INTERSECTION" ? BooleanOperation.Intersect : BooleanOperation.Subtract;
+        string? reason = null;
+        if (!_options.EvaluateBooleans) reason = "boolean evaluation disabled";
+        else if (secondEntity is null) reason = "missing second operand";
+        else if (firstMesh.TriangleCount == 0) reason = "empty first operand";
+        else if (!firstMesh.IsClosed) reason = "first operand is not a closed solid";
+
+        if (reason is null)
+        {
+            Mesh? second = IsHalfSpace(secondEntity!.Type)
+                ? HalfSpace(secondEntity, firstMesh, ctx, tol, out reason)
+                : Item(secondEntity, ctx, depth + 1).Mesh;
+            if (second is not null && reason is null)
+            {
+                if (second.TriangleCount > 0 && !second.IsClosed) reason = "second operand is not a closed solid";
+                else if (TryCsg(operation, firstMesh, second, tol) is { } r) return new ItemShape(r, c, first.Sweep);
+                else reason = "the result was not watertight";
+            }
+            reason ??= "second operand could not be built";
+        }
+        ctx.Issue(item, GeometryIssueKind.Approximated, $"Boolean {op} approximated by its first operand ({reason}).");
+        return new ItemShape(firstMesh, c, first.Sweep);
+    }
+
+    private static Mesh? TryCsg(BooleanOperation op, Mesh a, Mesh b, double tol)
+    {
+        try
+        {
+            var r = MeshBoolean.Apply(op, a, b, tol);
+            return r.TriangleCount == 0 || r.IsClosed ? r : null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IndexOutOfRangeException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Bounded stand-in for an IfcHalfSpaceSolid / IfcBoxedHalfSpace / IfcPolygonalBoundedHalfSpace (IFC4 8.8.3.x):
+    /// a box on the material side of the IfcPlane, extending beyond <paramref name="operand"/> by half its diagonal.
+    /// AgreementFlag TRUE means the plane normal points away from the material. The polygonal variant is
+    /// intersected with the prism of its boundary along the Position Z axis.
+    /// </summary>
+    private Mesh? HalfSpace(StepEntity hs, Mesh operand, Context ctx, double tol, out string? reason)
+    {
+        reason = null;
+        var surface = hs.Ref(0);
+        if (surface?.Type != "IFCPLANE")
+        {
+            reason = $"half-space base surface {IfcTypes.CanonicalName(surface?.Type ?? "$")} is not supported";
+            return null;
+        }
+        var plane = surface.Ref(0) is { } p ? Axis2(p) : Mat4.Identity;
+        bool agreement = hs[1].AsBool() ?? true;
+
+        var ob = operand.Bounds;
+        double margin = Math.Max(Vec3.Distance(ob.Min, ob.Max), 100 * tol) * 0.5;
+        var local = ob.Transform(plane.InverseAffine()).Expand(margin);
+        double z0 = agreement ? Math.Min(local.Min.Z, -margin) : 0;
+        double z1 = agreement ? 0 : Math.Max(local.Max.Z, margin);
+        var box = MeshBuilder.Box(new Vec3(local.Min.X, local.Min.Y, z0), new Vec3(local.Size.X, local.Size.Y, z1 - z0)).Transform(plane);
+
+        if (hs.Type != "IFCPOLYGONALBOUNDEDHALFSPACE") return box;
+
+        var position = hs.Ref(2) is { } pos ? Axis2(pos) : Mat4.Identity;
+        var boundary = hs.Ref(3) ?? throw new InvalidDataException("Polygonal bounded half space without boundary.");
+        var pts = Curve(boundary, ctx, 0).Select(v => v.XY).ToList();
+        if (pts.Count > 1 && pts[0].ApproximatelyEquals(pts[^1])) pts.RemoveAt(pts.Count - 1);
+        if (pts.Count < 3)
+        {
+            reason = "polygonal boundary has fewer than three points";
+            return null;
+        }
+        var pb = ob.Union(box.Bounds).Transform(position.InverseAffine()).Expand(margin);
+        var prism = MeshBuilder.Extrude(new Polygon2(pts), pb.Size.Z, pb.Min.Z).Transform(position);
+        var bounded = TryCsg(BooleanOperation.Intersect, box, prism, tol);
+        if (bounded is null) reason = "polygonal boundary prism could not be intersected with the half space";
+        return bounded;
     }
 
     private ItemShape Fallback(StepEntity item, Context ctx, Rgba? color)

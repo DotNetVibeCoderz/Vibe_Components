@@ -22,7 +22,7 @@ From a local build of this repository:
 
 ```bash
 dotnet pack CivilEngineering.Net.slnx -c Release
-dotnet new install artifacts/packages/CivilEngineering.Templates.0.1.0.nupkg
+dotnet new install artifacts/packages/CivilEngineering.Templates.0.2.0.nupkg
 ```
 
 List them with `dotnet new list cenet`.
@@ -56,12 +56,12 @@ Live load deflection 7.5 mm, limit L/360 = 16.7 mm
 | Option | Meaning | Default |
 |---|---|---|
 | `-n`, `--name` | Project name and root namespace | Folder name |
-| `--CenetVersion` | Version of the CivilEngineering.Net packages | `0.1.0` |
+| `--CenetVersion` | Version of the CivilEngineering.Net packages | `0.2.0` |
 | `--skipRestore` | Do not restore after creation | `false` |
 
 ## Before the packages are on nuget.org
 
-The projects reference version 0.1.0 of the packages. Until that version is published, put this `nuget.config` in the folder where you create the project, **before** you run `dotnet new`:
+The projects reference version 0.2.0 of the packages, which is on nuget.org. To build against packages you packed yourself, put this `nuget.config` in the folder where you create the project, **before** you run `dotnet new`:
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>

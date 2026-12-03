@@ -4,6 +4,8 @@
 //! cross the FFI boundary: bodies run under `catch_unwind` and a panic becomes `STATUS_PANIC`.
 //! Array arguments are raw pointers plus explicit lengths; the .NET side pins managed memory.
 
+pub mod gpu;
+mod gpu_ffi;
 pub mod pointcloud;
 pub mod sparse;
 pub mod terrain;
@@ -20,10 +22,16 @@ pub const STATUS_NOT_POSITIVE_DEFINITE: i32 = -2;
 pub const STATUS_BUFFER_TOO_SMALL: i32 = -3;
 pub const STATUS_PANIC: i32 = -4;
 pub const STATUS_NULL_POINTER: i32 = -5;
+/// No usable GPU (no adapter, disabled with CENET_DISABLE_GPU, or built without the `gpu` feature).
+pub const STATUS_GPU_UNAVAILABLE: i32 = -6;
+/// The GPU reported an error while running (validation, out of memory, device lost).
+pub const STATUS_GPU_ERROR: i32 = -7;
+/// An iterative solver stopped before reaching the requested tolerance.
+pub const STATUS_NOT_CONVERGED: i32 = -8;
 
 static VERSION: &[u8] = concat!("cenet_native ", env!("CARGO_PKG_VERSION"), "\0").as_bytes();
 
-fn guard<F: FnOnce() -> i32>(f: F) -> i32 {
+pub(crate) fn guard<F: FnOnce() -> i32>(f: F) -> i32 {
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(code) => code,
         Err(_) => STATUS_PANIC,
@@ -56,13 +64,14 @@ pub extern "C" fn cenet_version() -> *const c_char {
     VERSION.as_ptr() as *const c_char
 }
 
-/// ABI revision; bumped whenever an exported signature changes.
+/// ABI revision; bumped whenever exports are added or a signature changes.
+/// 1: CPU kernels (0.1.0). 2: adds the `cenet_gpu_*` functions (0.2.0).
 #[no_mangle]
 pub extern "C" fn cenet_abi_version() -> i32 {
-    1
+    2
 }
 
-unsafe fn csr<'a>(n: i32, row_ptr: *const i32, col_idx: *const i32, values: *const f64) -> Option<(usize, &'a [i32], &'a [i32], &'a [f64])> {
+pub(crate) unsafe fn csr<'a>(n: i32, row_ptr: *const i32, col_idx: *const i32, values: *const f64) -> Option<(usize, &'a [i32], &'a [i32], &'a [f64])> {
     if n < 0 || row_ptr.is_null() {
         return None;
     }

@@ -42,9 +42,10 @@ Roadmap ini mengikuti empat fase di [solution-design.md](solution-design.md). St
 - Bilingual documentation (English and Bahasa Indonesia) with screenshots.
 - NuGet packages with icon, README, symbols and native runtimes.
 
-## Phase 4 — Scale / Skala (future / mendatang)
-- Distributed simulation cluster (Kubernetes, multi-tenant).
-- GPU FEM and CFD solvers (wgpu compute via Rust).
-- Smart City platform: PostGIS/DuckDB storage adapters, Azure Digital Twins / AWS TwinMaker connectors, Cesium streaming.
-- Adapter packages for optional ecosystems: Semantic Kernel, NetTopologySuite, GDAL.Net, GeoPandas.Net, Cesium.Net, MQTTnet, xBIM.
-- Nonlinear material FEM (fibre sections, plasticity), shell/plate elements, IFC boolean geometry (CSG).
+## Phase 4 — Scale / Skala (0.2.0)
+- Done: distributed simulation cluster (coordinator/worker, multi-tenant, Docker, Kubernetes) — `CivilEngineering.Cluster`.
+- Done: GPU solvers (wgpu): mixed-precision PCG for FEM, D2Q9 LBM for wind — `CivilEngineering.Rust.Native`.
+- Done: smart-city building blocks — SQLite/PostGIS/DuckDB stores, Azure Digital Twins and Event Hubs, MQTTnet, smart-district sample.
+- Done: adapters for Semantic Kernel/MEAI, NetTopologySuite, GeoPandas.Net, MQTTnet — `CivilEngineering.Integrations.*`.
+- Done: shell elements (MITC4), Timoshenko beams, rigid diaphragms, pushover with plastic hinges and N2, IFC openings and booleans by mesh CSG.
+- Later: AWS TwinMaker, Cesium.Net streaming, GDAL.Net and xBIM adapters, fibre sections, persistent cluster state.

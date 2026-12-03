@@ -74,11 +74,10 @@ public static class TimeHistoryAnalysis
         options ??= new TimeHistoryOptions();
         var massOptions = options.Mass ?? new ModalOptions();
         var analysis = massOptions.Analysis ?? AnalysisOptions.Default;
-        var cm = CompiledModel.Compile(model);
+        var cm = CompiledModel.Compile(model, analysis);
         var mass = ModalAnalysis.AssembleMass(cm, massOptions);
-        using var sys = StiffnessSystem.Build(cm, analysis);
-        var m = new double[sys.EquationCount];
-        for (int g = 0; g < cm.DofCount; g++) if (sys.Equation[g] >= 0) m[sys.Equation[g]] = mass[g];
+        using var sys = StiffnessSystem.Build(cm, analysis, mass: mass);
+        var m = sys.EquationMass(mass);
         var (kStar, mDofs, _, _) = ModalAnalysis.Condense(sys, m, analysis);
         int n = mDofs.Length;
         if (n == 0) throw new InvalidOperationException("The model has no mass on its free DOFs.");
@@ -107,13 +106,23 @@ public static class TimeHistoryAnalysis
         }
         // Influence vector and DOF map.
         var eqToGlobal = new int[sys.EquationCount];
+        Array.Fill(eqToGlobal, -1);
         for (int g = 0; g < cm.DofCount; g++) if (sys.Equation[g] >= 0) eqToGlobal[sys.Equation[g]] = g;
+        var eqToCondensed = new int[sys.EquationCount];
+        Array.Fill(eqToCondensed, -1);
+        for (int i = 0; i < n; i++) eqToCondensed[mDofs[i]] = i;
         var r = new double[n];
         var nodeToDof = new Dictionary<int, int>();
         for (int i = 0; i < n; i++)
         {
             int g = eqToGlobal[mDofs[i]];
-            if (g % 6 == options.Axis) { r[i] = 1; nodeToDof[g / 6] = i; }
+            if (g >= 0 && g % 6 == options.Axis) { r[i] = 1; nodeToDof[g / 6] = i; }
+        }
+        // Diaphragm master DOFs: rigid translation along the axis moves the master Ux (or Uy) by 1.
+        foreach (var (ux, uy, _, _) in sys.DiaphragmEquations)
+        {
+            int e = options.Axis == 0 ? ux : options.Axis == 1 ? uy : -1;
+            if (e >= 0 && eqToCondensed[e] >= 0) r[eqToCondensed[e]] = 1;
         }
         var resp = Newmark.Mdof(kStar, md, c, r, motion, options.Newmark);
         int steps = motion.Count;
@@ -128,8 +137,22 @@ public static class TimeHistoryAnalysis
             for (int i = 0; i < n; i++) v += r[i] * (ku[i] + (c is not null ? cvv[i] : 0));
             shear[s] = v;
         }
-        var histories = new double[n][];
+        var histories = new List<double[]>(new double[n][]);
         foreach (var (node, k) in nodeToDof) histories[k] = resp.Displacement[k];
-        return new TimeHistoryResult(model, resp.Time, histories, nodeToDof, shear, a0, a1, [w1, w2]);
+        // Diaphragm nodes: u = Σ coef·u_master (only when every master DOF carries mass).
+        if (options.Axis < 2)
+            for (int g = options.Axis; g < cm.DofCount; g += 6)
+            {
+                if (sys.Constraint[g] is not { } terms || terms.Any(t => eqToCondensed[t.Eq] < 0)) continue;
+                var h = new double[steps];
+                foreach (var (e, coef) in terms)
+                {
+                    var src = resp.Displacement[eqToCondensed[e]];
+                    for (int s = 0; s < steps; s++) h[s] += coef * src[s];
+                }
+                nodeToDof[g / 6] = histories.Count;
+                histories.Add(h);
+            }
+        return new TimeHistoryResult(model, resp.Time, [.. histories], nodeToDof, shear, a0, a1, [w1, w2]);
     }
 }

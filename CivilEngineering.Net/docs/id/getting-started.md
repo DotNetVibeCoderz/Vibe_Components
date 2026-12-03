@@ -17,7 +17,7 @@ cd MyBeam
 dotnet add package CivilEngineering.Structural
 ```
 
-Selama versi 0.1.0 belum ada di nuget.org, buat paketnya sendiri dan pakai sebagai source lokal. Lihat [Menerbitkan paket](publishing.md#memakai-paket-secara-lokal). Untuk langsung memulai aplikasi lengkap, gunakan [template proyek](templates.md).
+Paket sudah tersedia di nuget.org. Untuk mencoba perubahan yang belum dirilis, buat paketnya sendiri dan pakai sebagai source lokal; lihat [Menerbitkan paket](publishing.md#memakai-paket-secara-lokal). Untuk langsung memulai aplikasi lengkap, gunakan [template proyek](templates.md).
 
 ## Program pertama
 

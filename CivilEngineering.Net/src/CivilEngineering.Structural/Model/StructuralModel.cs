@@ -20,6 +20,10 @@ public sealed class StructuralModel
     private readonly List<Load> _loads = [];
     private readonly List<LoadCombination> _combinations = [];
     private readonly List<NodalMass> _masses = [];
+    private readonly List<ShellElement> _shells = [];
+    private readonly Dictionary<string, int> _shellIndex = new(StringComparer.Ordinal);
+    private readonly List<RigidDiaphragm> _diaphragms = [];
+    private readonly List<PlasticHinge> _hinges = [];
 
     /// <summary>Creates an empty model.</summary>
     public StructuralModel(string name = "Model") => Name = name;
@@ -185,6 +189,10 @@ public sealed class StructuralModel
                 throw new ArgumentException($"Point load targets unknown member '{p.Member}'.", nameof(load));
             case MemberDistributedLoad d when !HasMember(d.Member):
                 throw new ArgumentException($"Distributed load targets unknown member '{d.Member}'.", nameof(load));
+            case ShellPressureLoad s when !HasShell(s.Shell):
+                throw new ArgumentException($"Shell pressure targets unknown shell '{s.Shell}'.", nameof(load));
+            case ShellPressureLoad s when s.Direction is LoadDirection.LocalX or LoadDirection.LocalY:
+                throw new ArgumentException("Shell pressures act along LocalZ (the normal) or a global axis.", nameof(load));
         }
         _loads.Add(load);
         return load;
@@ -250,6 +258,7 @@ public sealed class StructuralModel
     {
         double w = 0;
         foreach (var m in _members) w += _sections[m.Section].A * _materials[m.Material].UnitWeight * MemberLength(m);
+        foreach (var s in _shells) w += ShellArea(s) * s.Thickness * _materials[s.Material].UnitWeight;
         return w;
     }
 
@@ -261,4 +270,123 @@ public sealed class StructuralModel
         foreach (var n in _nodes) { min = Vec3.Min(min, n.Position); max = Vec3.Max(max, n.Position); }
         return (min, max);
     }
+
+    // ------------------------------------------------------------------ shells, diaphragms, hinges (0.2)
+
+    /// <summary>Shell elements in insertion order.</summary>
+    public IReadOnlyList<ShellElement> Shells => _shells;
+
+    /// <summary>Rigid floor diaphragms.</summary>
+    public IReadOnlyList<RigidDiaphragm> Diaphragms => _diaphragms;
+
+    /// <summary>Plastic hinges for pushover analysis.</summary>
+    public IReadOnlyList<PlasticHinge> Hinges => _hinges;
+
+    /// <summary>True when a shell exists.</summary>
+    public bool HasShell(string name) => _shellIndex.ContainsKey(name);
+
+    /// <summary>Index of a shell by name.</summary>
+    public int ShellIndex(string name) =>
+        _shellIndex.TryGetValue(name, out int i) ? i : throw new KeyNotFoundException($"Shell '{name}' does not exist.");
+
+    /// <summary>Shell by name.</summary>
+    public ShellElement GetShell(string name) => _shells[ShellIndex(name)];
+
+    /// <summary>Area of a shell (m², mid-plane of its two triangles).</summary>
+    public double ShellArea(ShellElement shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        Vec3 a = GetNode(shell.Node1).Position, b = GetNode(shell.Node2).Position, c = GetNode(shell.Node3).Position, d = GetNode(shell.Node4).Position;
+        return 0.5 * Vec3.Cross(c - a, d - b).Length;
+    }
+
+    /// <summary>Adds a four-node shell. Its nodes and material must exist; the thickness must be positive.</summary>
+    public ShellElement AddShell(ShellElement shell)
+    {
+        ArgumentNullException.ThrowIfNull(shell);
+        if (string.IsNullOrWhiteSpace(shell.Name)) throw new ArgumentException("Shell name is required.", nameof(shell));
+        foreach (var n in shell.Nodes)
+            if (!HasNode(n)) throw new ArgumentException($"Shell '{shell.Name}': node '{n}' does not exist.", nameof(shell));
+        if (shell.Nodes.Distinct(StringComparer.Ordinal).Count() != 4) throw new ArgumentException($"Shell '{shell.Name}' needs four distinct nodes.", nameof(shell));
+        if (!_materials.ContainsKey(shell.Material)) throw new ArgumentException($"Shell '{shell.Name}': material '{shell.Material}' does not exist.", nameof(shell));
+        if (!(shell.Thickness > 0)) throw new ArgumentException($"Shell '{shell.Name}' needs a positive thickness.", nameof(shell));
+        if (!_shellIndex.TryAdd(shell.Name, _shells.Count)) throw new ArgumentException($"Shell '{shell.Name}' already exists.", nameof(shell));
+        _shells.Add(shell);
+        return shell;
+    }
+
+    /// <summary>Adds a shell between four nodes (counter-clockwise about the intended local z).</summary>
+    public ShellElement AddShell(string name, string node1, string node2, string node3, string node4, string material, double thickness) =>
+        AddShell(new ShellElement(name, node1, node2, node3, node4, material, thickness));
+
+    /// <summary>Adds a uniform shell pressure (N/m²), see <see cref="ShellPressureLoad"/>.</summary>
+    public ShellPressureLoad AddShellPressure(string loadCase, string shell, double pressure, LoadDirection direction = LoadDirection.LocalZ) =>
+        (ShellPressureLoad)AddLoad(new ShellPressureLoad(loadCase, shell, pressure, direction));
+
+    /// <summary>Adds a rigid floor diaphragm over the given nodes (see <see cref="RigidDiaphragm"/>).</summary>
+    public RigidDiaphragm AddRigidDiaphragm(string name, IEnumerable<string> nodes)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+        var list = nodes.Distinct(StringComparer.Ordinal).ToList();
+        if (string.IsNullOrWhiteSpace(name)) throw new ArgumentException("Diaphragm name is required.", nameof(name));
+        if (_diaphragms.Any(d => d.Name == name)) throw new ArgumentException($"Diaphragm '{name}' already exists.", nameof(name));
+        if (list.Count < 2) throw new ArgumentException($"Diaphragm '{name}' needs at least two nodes.", nameof(nodes));
+        foreach (var n in list)
+        {
+            if (!HasNode(n)) throw new ArgumentException($"Diaphragm '{name}': node '{n}' does not exist.", nameof(nodes));
+            if (_diaphragms.Any(d => d.Nodes.Contains(n))) throw new ArgumentException($"Node '{n}' already belongs to another diaphragm.", nameof(nodes));
+        }
+        var d = new RigidDiaphragm(name, list);
+        _diaphragms.Add(d);
+        return d;
+    }
+
+    /// <summary>
+    /// Adds one rigid diaphragm per elevation (nodes within <paramref name="tolerance"/> metres in Z), skipping the
+    /// lowest (base) level, nodes restrained in Ux, Uy or Rz, and levels with fewer than two nodes. Names are "D1", "D2", …
+    /// from the bottom.
+    /// </summary>
+    public IReadOnlyList<RigidDiaphragm> AddDiaphragmsByElevation(double tolerance = 1e-3)
+    {
+        if (_nodes.Count == 0) return [];
+        double baseZ = _nodes.Min(n => n.Position.Z);
+        var taken = new HashSet<string>(_diaphragms.SelectMany(d => d.Nodes), StringComparer.Ordinal);
+        var levels = _nodes
+            .Where(n => n.Position.Z - baseZ > tolerance && !n.Restraint.Ux && !n.Restraint.Uy && !n.Restraint.Rz && !taken.Contains(n.Name))
+            .GroupBy(n => (long)Math.Round((n.Position.Z - baseZ) / tolerance))
+            .OrderBy(g => g.Key)
+            .ToList();
+        var added = new List<RigidDiaphragm>();
+        int k = _diaphragms.Count;
+        foreach (var g in levels)
+        {
+            var names = g.Select(n => n.Name).ToList();
+            if (names.Count < 2) continue;
+            string name;
+            do name = $"D{++k}"; while (_diaphragms.Any(d => d.Name == name));
+            added.Add(AddRigidDiaphragm(name, names));
+        }
+        return added;
+    }
+
+    /// <summary>Removes all diaphragms.</summary>
+    public void ClearDiaphragms() => _diaphragms.Clear();
+
+    /// <summary>Assigns a plastic hinge to a frame member (see <see cref="PlasticHinge"/>).</summary>
+    public PlasticHinge AddHinge(PlasticHinge hinge)
+    {
+        ArgumentNullException.ThrowIfNull(hinge);
+        if (!HasMember(hinge.Member)) throw new ArgumentException($"Hinge on unknown member '{hinge.Member}'.", nameof(hinge));
+        if (GetMember(hinge.Member).Type != MemberType.Frame) throw new ArgumentException($"Hinges need a frame member; '{hinge.Member}' is a truss.", nameof(hinge));
+        if (!(hinge.Backbone.YieldMoment > 0)) throw new ArgumentException($"Hinge on '{hinge.Member}' needs a positive yield moment.", nameof(hinge));
+        if (hinge.Backbone.CappingMomentRatio < 1) throw new ArgumentException("Mc/My must be at least 1 (softening before point C is not supported).", nameof(hinge));
+        if (_hinges.Any(h => h.Member == hinge.Member && h.Axis == hinge.Axis && (h.End == HingeEnd.Both || hinge.End == HingeEnd.Both || h.End == hinge.End)))
+            throw new ArgumentException($"Member '{hinge.Member}' already has a {hinge.Axis} hinge at that end.", nameof(hinge));
+        _hinges.Add(hinge);
+        return hinge;
+    }
+
+    /// <summary>Adds a hinge with the given backbone at member end(s) (default: major axis, both ends).</summary>
+    public PlasticHinge AddHinge(string member, HingeBackbone backbone, HingeEnd end = HingeEnd.Both, HingeAxis axis = HingeAxis.Major) =>
+        AddHinge(new PlasticHinge(member, end, axis, backbone));
 }

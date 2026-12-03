@@ -8,10 +8,10 @@ namespace CivilEngineering.BIM.Geometry;
 /// <summary>Kind of a geometry extraction issue.</summary>
 public enum GeometryIssueKind
 {
-    /// <summary>The shape was approximated (boolean clipping reduced to its first operand, tapered extrusion as straight, …).</summary>
+    /// <summary>The shape was approximated (a boolean that could not be evaluated reduced to its first operand, tapered extrusion as straight, …).</summary>
     Approximated,
 
-    /// <summary>Openings (IfcRelVoidsElement) were not subtracted; the mesh is the unvoided body.</summary>
+    /// <summary>Openings (IfcRelVoidsElement) were not subtracted (disabled, or the CSG failed); the mesh is the unvoided body.</summary>
     OpeningsNotSubtracted,
 
     /// <summary>The representation is unsupported; an axis-aligned box around its points was used instead.</summary>
@@ -50,6 +50,20 @@ public sealed record ElementGeometry(BimElement Element, Mesh Mesh, Rgba? Color,
 
     /// <summary>True when the whole body is a bounding-box fallback.</summary>
     public bool IsBoundingBoxFallback => Issues.Any(i => i.Kind == GeometryIssueKind.BoundingBoxFallback);
+
+    /// <summary>
+    /// Body before openings were cut (world coordinates, metres): the same mesh as <see cref="Mesh"/> when the element
+    /// has no openings or none could be subtracted. Use it for gross quantities.
+    /// </summary>
+    public Mesh GrossMesh { get => _gross ?? Mesh; init => _gross = value; }
+
+    private readonly Mesh? _gross;
+
+    /// <summary>Number of IfcRelVoidsElement openings cut from <see cref="Mesh"/> by CSG.</summary>
+    public int SubtractedOpenings { get; init; }
+
+    /// <summary>Openings of the element that could not be subtracted (flagged <see cref="GeometryIssueKind.OpeningsNotSubtracted"/>).</summary>
+    public int UnsubtractedOpenings { get; init; }
 }
 
 /// <summary>Options for <see cref="IfcGeometryExtractor"/>.</summary>
@@ -69,6 +83,21 @@ public sealed record GeometryOptions
 
     /// <summary>Extract elements in parallel.</summary>
     public bool Parallel { get; init; } = true;
+
+    /// <summary>
+    /// Cut IfcOpeningElement bodies (IfcRelVoidsElement) from their host walls, slabs and other elements by mesh CSG,
+    /// so <see cref="ElementGeometry.Mesh"/> is the net body. The unvoided body stays in <see cref="ElementGeometry.GrossMesh"/>.
+    /// </summary>
+    public bool SubtractOpenings { get; init; } = true;
+
+    /// <summary>
+    /// Evaluate IfcBooleanResult / IfcBooleanClippingResult with mesh CSG (half-space solids are clipped as large
+    /// bounded boxes). When false, DIFFERENCE and INTERSECTION use their first operand (flagged), as in version 0.1.
+    /// </summary>
+    public bool EvaluateBooleans { get; init; } = true;
+
+    /// <summary>CSG plane and weld tolerance in metres (default 10 µm), see <see cref="CivilEngineering.Geometry.Meshes.MeshBoolean"/>.</summary>
+    public double BooleanTolerance { get; init; } = MeshBoolean.DefaultTolerance;
 
     public static GeometryOptions Default { get; } = new();
 }

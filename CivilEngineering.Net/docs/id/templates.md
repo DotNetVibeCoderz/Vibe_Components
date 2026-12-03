@@ -22,7 +22,7 @@ Dari build lokal repositori ini:
 
 ```bash
 dotnet pack CivilEngineering.Net.slnx -c Release
-dotnet new install artifacts/packages/CivilEngineering.Templates.0.1.0.nupkg
+dotnet new install artifacts/packages/CivilEngineering.Templates.0.2.0.nupkg
 ```
 
 Tampilkan daftarnya dengan `dotnet new list cenet`.
@@ -56,12 +56,12 @@ Live load deflection 7.5 mm, limit L/360 = 16.7 mm
 | Opsi | Arti | Bawaan |
 |---|---|---|
 | `-n`, `--name` | Nama proyek dan root namespace | Nama folder |
-| `--CenetVersion` | Versi paket CivilEngineering.Net | `0.1.0` |
+| `--CenetVersion` | Versi paket CivilEngineering.Net | `0.2.0` |
 | `--skipRestore` | Tidak melakukan restore setelah proyek dibuat | `false` |
 
 ## Sebelum paket ada di nuget.org
 
-Proyek hasil template mereferensikan paket versi 0.1.0. Selama versi itu belum diterbitkan, letakkan `nuget.config` ini di folder tempat Anda membuat proyek, **sebelum** menjalankan `dotnet new`:
+Proyek hasil template mereferensikan paket versi 0.2.0 yang sudah ada di nuget.org. Untuk memakai paket buatan Anda sendiri, letakkan `nuget.config` ini di folder tempat Anda membuat proyek, **sebelum** menjalankan `dotnet new`:
 
 ```xml
 <?xml version="1.0" encoding="utf-8"?>

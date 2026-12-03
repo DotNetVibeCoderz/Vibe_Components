@@ -70,7 +70,7 @@ public static class LinearStaticAnalysis
     public static AnalysisResults Run(StructuralModel model, AnalysisOptions? options = null)
     {
         options ??= AnalysisOptions.Default;
-        var cm = CompiledModel.Compile(model);
+        var cm = CompiledModel.Compile(model, options);
         using var sys = StiffnessSystem.Build(cm, options);
         var cases = model.LoadCases;
         var vectors = cases.Select(cm.BuildLoadCase).ToList();

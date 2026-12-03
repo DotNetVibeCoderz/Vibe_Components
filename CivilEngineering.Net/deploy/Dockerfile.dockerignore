@@ -1,0 +1,10 @@
+# BuildKit reads <Dockerfile>.dockerignore next to the Dockerfile.
+**/bin/
+**/obj/
+**/target/
+artifacts/
+native/runtimes/
+.git
+.vs
+.claude
+**/*.user

@@ -111,6 +111,25 @@ File.WriteAllText("takeoff.csv", takeoff.ToCsv());
 
 `Compute` prefers the quantities stored in the file (`Qto_*BaseQuantities`) and measures the mesh when they are missing. `ElementQuantities.Source` tells you which one was used. Pass `preferIfcQuantities: false` to always measure.
 
+### Openings and booleans
+
+The extractor cuts every `IfcOpeningElement` (linked by `IfcRelVoidsElement`) out of its host with mesh CSG, so `ElementGeometry.Mesh` is the net body. The unvoided body stays available as `GrossMesh`. `IfcBooleanResult` and `IfcBooleanClippingResult` are evaluated too, for `DIFFERENCE`, `INTERSECTION` and `UNION`. Half-space operands (`IfcHalfSpaceSolid`, `IfcBoxedHalfSpace` and `IfcPolygonalBoundedHalfSpace` on an `IfcPlane`) are clipped as large bounded boxes.
+
+```csharp
+ElementGeometry window = geometry.Elements.First(e => e.SubtractedOpenings > 0);
+Console.WriteLine($"{window.Element.Name}: gross {window.GrossMesh.Volume:F3} m3, net {window.Mesh.Volume:F3} m3");
+
+ElementQuantities host = takeoff.Items.First(i => i.ElementId == window.Element.Id);
+Console.WriteLine($"Net {host.Volume:F3} of {host.GrossVolume:F3} m3, net side area {host.Area:F2} of {host.GrossArea:F2} m2");
+
+var shaft = new IfcBuilder("Shaft", IfcLengthUnit.Metre);
+IfcHandle level = shaft.AddStorey("L1", 0);
+IfcHandle floor = shaft.AddSlab(level, Polygon2.Rectangle(8, 6), 0.2);
+shaft.AddSlabOpening(floor, Polygon2.Rectangle(2, 1.5, new Vec2(3, 2)), "Riser");
+```
+
+Quantity takeoff therefore reports net volumes and areas. When the file only stores gross base quantities for a host with openings, the net values are measured on the cut geometry and `GrossVolume` and `GrossArea` keep the gross ones. A host or opening that is not a closed solid keeps its gross body and gets an `OpeningsNotSubtracted` issue. A boolean that cannot be evaluated falls back to its first operand and is flagged `Approximated`. Set `GeometryOptions.SubtractOpenings` or `EvaluateBooleans` to false to restore the 0.1 behaviour.
+
 ## Export for viewers
 
 ```csharp
@@ -137,15 +156,15 @@ Each element becomes a node. Its GlobalId, type, storey and properties go to glT
 | `BimQuery`, `QueryLanguage` | Fluent and text queries |
 | `IfcGeometryExtractor`, `ModelGeometry`, `GeometryIssue` | Triangulated shapes and diagnostics |
 | `ClashDetector`, `ClashRule`, `ClashReport` | Clash detection |
-| `QuantityTakeoff`, `QuantityGroup` | Quantities and CSV |
+| `QuantityTakeoff`, `QuantityGroup`, `ElementQuantities` | Net and gross quantities, CSV |
 | `BimExport`, `BimSceneBuilder`, `Tiles3D` | glTF, Three.js and 3D Tiles |
 | `StepFile`, `StepEntity`, `StepWriter` | Low-level access to any STEP file |
 
 ## Limitations
 
-- Openings are not cut out of walls and slabs. Affected elements get an `OpeningsNotSubtracted` issue, and quantities measured from their geometry are gross values.
-- Boolean `DIFFERENCE` and `INTERSECTION` use the first operand only and are flagged. `UNION` merges the operands.
+- Openings and booleans need closed operand meshes. Otherwise the gross body or first operand is kept and flagged. Half spaces must be planar. Curved base surfaces fall back to the first operand.
+- The quantity CSV holds the net values. Gross values are available through `GrossVolume` and `GrossArea`.
 - Tapered extrusions are converted as straight ones and flagged.
 - An unsupported shape becomes a bounding box when `FallbackToBoundingBox` is on, which is the default. Always check `ModelGeometry.Issues` before relying on clashes or measured quantities.
-- `IfcBuilder` covers walls, slabs, columns, beams, members, ducts, pipes, doors and windows. Use `StepWriter` for other entities.
+- `IfcBuilder` covers walls, slabs, columns, beams, members, ducts, pipes, doors, windows and wall and slab openings. Use `StepWriter` for other entities.
 - ifcXML and ifcZIP are not read.

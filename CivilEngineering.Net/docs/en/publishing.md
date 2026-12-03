@@ -28,14 +28,14 @@ Release packages come from the CI workflow. It builds the crate for win-x64, lin
 Check the content before you push:
 
 ```bash
-unzip -l artifacts/packages/CivilEngineering.Rust.Native.0.1.0.nupkg
+unzip -l artifacts/packages/CivilEngineering.Rust.Native.0.2.0.nupkg
 ```
 
 ## Use the packages locally
 
 ```bash
 dotnet nuget add source /full/path/to/CivilEngineering.Net/artifacts/packages --name cenet-local
-dotnet add package CivilEngineering.Structural --version 0.1.0
+dotnet add package CivilEngineering.Structural --version 0.2.0
 ```
 
 NuGet caches packages by version. After repacking the same version, delete the old copy from the global cache (`~/.nuget/packages/civilengineering.*`) or the old build stays in use. `dotnet nuget remove source cenet-local` removes the source again.
@@ -45,8 +45,8 @@ NuGet caches packages by version. After repacking the same version, delete the o
 Push a tag on the `Vibe_Components` repository. The workflow builds, tests, packs and pushes to nuget.org with the `NUGET_API_KEY` repository secret.
 
 ```bash
-git tag civilengineering-net-v0.1.0
-git push origin civilengineering-net-v0.1.0
+git tag civilengineering-net-v0.2.0
+git push origin civilengineering-net-v0.2.0
 ```
 
 ## Push by hand

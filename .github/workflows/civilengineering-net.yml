@@ -2,7 +2,7 @@ name: CivilEngineering.Net
 
 # CI for every change under CivilEngineering.Net/, and NuGet publishing when a tag like civilengineering-net-v0.1.0
 # is pushed (or when started manually with "publish" ticked). Uses the NUGET_API_KEY repository secret.
-# The Rust kernels are built for every runtime and packed into CivilEngineering.Rust.Native.
+# The Rust kernels (CPU + wgpu GPU kernels) are built for every runtime and packed into CivilEngineering.Rust.Native.
 
 on:
   push:
@@ -54,12 +54,18 @@ jobs:
           rustup update stable --no-self-update
           rustup target add ${{ matrix.target }}
 
+      # The `gpu` feature adds the wgpu compute kernels (DX12 on Windows, Metal on macOS, Vulkan on
+      # Linux). Runners have no GPU: the GPU tests detect that and return early.
       - name: Test
         if: matrix.target != 'x86_64-apple-darwin'
+        run: cargo test --release --features gpu
+
+      - name: Check CPU-only build
+        if: matrix.rid == 'linux-x64'
         run: cargo test --release
 
       - name: Build
-        run: cargo build --release --target ${{ matrix.target }}
+        run: cargo build --release --target ${{ matrix.target }} --features gpu
 
       - uses: actions/upload-artifact@v7
         with:

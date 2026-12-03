@@ -17,7 +17,7 @@ cd MyBeam
 dotnet add package CivilEngineering.Structural
 ```
 
-Until version 0.1.0 is on nuget.org, build the packages yourself and use them as a local source. See [Publishing packages](publishing.md#use-the-packages-locally). The [project templates](templates.md) are a faster way to start a complete application.
+The packages are on nuget.org. To try unreleased changes, build them yourself and use them as a local source; see [Publishing packages](publishing.md#use-the-packages-locally). The [project templates](templates.md) are a faster way to start a complete application.
 
 ## First program
 

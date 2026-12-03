@@ -4,5 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\CivilEngineering.Geometry\CivilEngineering.Geometry.csproj" />
+    <ProjectReference Include="..\CivilEngineering.Rust.Native\CivilEngineering.Rust.Native.csproj" />
   </ItemGroup>
 </Project>

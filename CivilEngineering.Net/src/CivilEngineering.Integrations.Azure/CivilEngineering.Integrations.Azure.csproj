@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Azure adapters for CivilEngineering.Net: Azure Digital Twins model and twin sync, Event Hubs telemetry transport.</Description>
+    <!-- The Azure SDK serialises twins with reflection-based System.Text.Json. -->
+    <IsAotCompatible>false</IsAotCompatible>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.DigitalTwin\CivilEngineering.DigitalTwin.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Azure.DigitalTwins.Core" />
+    <PackageReference Include="Azure.Messaging.EventHubs" />
+  </ItemGroup>
+</Project>

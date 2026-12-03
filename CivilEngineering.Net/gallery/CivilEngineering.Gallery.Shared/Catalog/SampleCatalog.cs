@@ -1,11 +1,13 @@
 using CivilEngineering.Gallery.Shared.Samples.Ai;
 using CivilEngineering.Gallery.Shared.Samples.Bim;
 using CivilEngineering.Gallery.Shared.Samples.Cad;
+using CivilEngineering.Gallery.Shared.Samples.Compute;
 using CivilEngineering.Gallery.Shared.Samples.DigitalTwin;
 using CivilEngineering.Gallery.Shared.Samples.Environment;
 using CivilEngineering.Gallery.Shared.Samples.Geometry;
 using CivilEngineering.Gallery.Shared.Samples.Gis;
 using CivilEngineering.Gallery.Shared.Samples.Hydrology;
+using CivilEngineering.Gallery.Shared.Samples.SmartCity;
 using CivilEngineering.Gallery.Shared.Samples.Structural;
 using CivilEngineering.Gallery.Shared.Samples.Transport;
 
@@ -45,10 +47,11 @@ public static class SampleCatalog
         new TerrainReliefSample(), new CoordinateTransformSample(), new SiteGradingSample(), new VegetationIndexSample(),
         new FloodInundationSample(), new WatershedSample(), new IdfCurvesSample(), new NakayasuSample(), new DrainageChannelSample(),
         new PortalFrameSample(), new TrussBridgeSample(), new ModalAnalysisSample(), new SeismicSpectrumSample(), new TimeHistorySample(), new ColumnInteractionSample(),
-        new BridgeTwinSample(), new VibrationDamageSample(), new FatigueSample(),
+        new PlateBendingSample(), new PushoverSample(), new GpuBenchmarkSample(),
+        new BridgeTwinSample(), new VibrationDamageSample(), new FatigueSample(), new SmartDistrictSample(),
         new RoadAlignmentSample(), new TrafficSimulationSample(), new SignalTimingSample(), new TrafficAssignmentSample(),
         new GridPlanSample(), new IfcToPlanSample(),
-        new IfcViewerSample(), new ClashDetectionSample(), new QuantityTakeoffSample(), new BimQuerySample(),
+        new IfcViewerSample(), new ClashDetectionSample(), new QuantityTakeoffSample(), new BimQuerySample(), new NetQuantitiesSample(),
         new SunPathSample(), new ShadowStudySample(), new UrbanWindSample(), new OttvSample(), new GreenshipSample(), new ThermalZoneSample(),
         new UnitConverterSample(), new ThiessenRainfallSample(), new SectionPropertiesSample(),
         new OfflineRagSample(),

@@ -11,7 +11,7 @@
     <!-- Missing XML docs on internals are not worth failing a build over. -->
     <NoWarn>$(NoWarn);CS1591;NU1507</NoWarn>
 
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>Gravicode Studios (Kang Fadhil)</Authors>
     <Company>Gravicode Studios</Company>
     <Product>CivilEngineering.Net</Product>
