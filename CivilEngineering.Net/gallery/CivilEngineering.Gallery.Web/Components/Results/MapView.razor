@@ -1,0 +1,18 @@
+@inherits JsView
+<div class="map" @ref="Host" role="img" aria-label="Map"></div>
+
+@code {
+    [Parameter, EditorRequired] public GeoJsonBlock Map { get; set; } = null!;
+    [Parameter] public string? Background { get; set; }
+    private GeoJsonBlock? _for;
+    private object? _data;
+
+    protected override string Module => "./js/map.js";
+
+    protected override object Data()
+    {
+        if (_data is not null && ReferenceEquals(_for, Map)) return _data;
+        _for = Map;
+        return _data = new { geoJson = Map.GeoJson, Map.Geographic, label = Map.LabelProperty, color = Map.ColorProperty, background = Background, bounds = Map.BackgroundBounds };
+    }
+}

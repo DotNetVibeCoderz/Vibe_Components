@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\gallery\CivilEngineering.Gallery.Shared\CivilEngineering.Gallery.Shared.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,21 @@
+@inherits LocalizedComponent
+@if (Items.Count > 0 || Scale is not null)
+{
+    <div class="legend">
+        @if (Scale is not null)
+        {
+            <div class="scale">
+                <span>@T[Scale.Label]@(Scale.Unit.Length > 0 ? $" ({Scale.Unit})" : "")</span>
+                <i style="background:linear-gradient(90deg,@string.Join(',', Scale.Colors))"></i>
+                <div>@foreach (double t in new[] { 0, 0.25, 0.5, 0.75, 1 }) { <b>@Number(Scale.Min + t * (Scale.Max - Scale.Min))</b> }</div>
+            </div>
+        }
+        @if (Items.Count > 0) { <ul>@foreach (var i in Items) { <li><i style="background:@i.Color"></i>@T[i.Label]</li> }</ul> }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<LegendItem> Items { get; set; } = [];
+    [Parameter] public ColorScale? Scale { get; set; }
+    private string Number(double v) => Format.Number(v, (Scale!.Max - Scale.Min) switch { >= 40 => 0, >= 4 => 1, _ => 2 });
+}

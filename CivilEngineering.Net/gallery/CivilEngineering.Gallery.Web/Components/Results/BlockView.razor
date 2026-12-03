@@ -1,0 +1,75 @@
+@inherits LocalizedComponent
+<section class="result @Kind @(Block.Half ? "half" : "")">
+    @if (Block.Title is not null) { <h2>@T[Block.Title]</h2> }
+    @switch (Block)
+    {
+        case MetricsBlock m:
+            <dl class="metrics">
+                @foreach (var x in m.Metrics)
+                {
+                    <div class="metric @x.Status.ToString().ToLowerInvariant()">
+                        <dt>@T[x.Label]</dt>
+                        <dd><b class="@(T[x.Value].Length > 11 ? "long" : "")">@T[x.Value]</b>@if (x.Unit is { En.Length: > 0 }) { <span class="unit">@T[x.Unit]</span> }</dd>
+                        @if (x.Detail is not null || x.Status != Status.None)
+                        {
+                            <dd class="detail">@if (x.Status != Status.None) { <em>@T[x.Status switch { Status.Good => Ui.StatusGood, Status.Warning => Ui.StatusWarning, _ => Ui.StatusCritical }]</em> }@(x.Detail is null ? "" : T[x.Detail])</dd>
+                        }
+                    </div>
+                }
+            </dl>
+            break;
+        case TableBlock t:
+            <div class="table-scroll" tabindex="0">
+                <table>
+                    <thead><tr>@for (int c = 0; c < t.Headers.Count; c++) { <th scope="col" class="@(t.NumericColumns[c] ? "num" : "")">@T[t.Headers[c]]</th> }</tr></thead>
+                    <tbody>
+                        @foreach (var row in _all ? t.Rows : t.Rows.Take(Shown))
+                        {
+                            <tr>@for (int c = 0; c < row.Count; c++) { <td class="@(t.NumericColumns[c] ? "num" : "")">@T[row[c]]</td> }</tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (!_all && t.Rows.Count > Shown) { <button class="button small" @onclick="() => _all = true">@T[Ui.ShowAllRows] (@t.Rows.Count)</button> }
+            break;
+        case LineChartBlock c: <ChartView Line="c" /> break;
+        case BarChartBlock b: <ChartView Bar="b" /> break;
+        case SvgBlock s: <div class="drawing @(s.LineArt ? "line-art" : "")">@((MarkupString)s.Svg)</div> break;
+        case ImageBlock i:
+            <img class="raster" src="@Url("image.png")" width="@i.Width" height="@i.Height" alt="@(Block.Title is null ? "" : T[Block.Title])" />
+            <Legend Items="i.Legend" Scale="i.Scale" />
+            break;
+        case Model3DBlock m:
+            <ModelView Url="@Url("model.glb")" Camera="m.Camera" />
+            <Legend Items="m.Legend" Scale="m.Scale" />
+            break;
+        case GeoJsonBlock g:
+            <MapView Map="g" Background="@(g.BackgroundPng is null ? null : Url("background.png"))" />
+            <Legend Items="g.Legend" />
+            break;
+        case AnimationBlock a:
+            <AnimationView Url="@Url("animation.json")" Width="a.Width" Height="a.Height" />
+            <Legend Items="a.Legend" Scale="a.Scale" />
+            break;
+        case MarkdownBlock m: <div class="prose">@((MarkupString)Markdown.ToHtml(T[m.Markdown]))</div> break;
+        case FileBlock f:
+            <a class="download" href="@Url("file")" download="@f.FileName">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3v10M6 9l4 4 4-4M4 17h12" /></svg>
+                <span><b>@T[Ui.Download] @f.FileName</b><small>@T[f.Description] · @ResultFiles.Size(f.Content.Length)</small></span>
+            </a>
+            break;
+    }
+    @if (Block.Caption is not null) { <p class="caption">@T[Block.Caption]</p> }
+</section>
+
+@code {
+    private const int Shown = 16;
+    [Parameter, EditorRequired] public ResultBlock Block { get; set; } = null!;
+    [Parameter, EditorRequired] public Sample Sample { get; set; } = null!;
+    [Parameter, EditorRequired] public SampleArguments Arguments { get; set; } = null!;
+    [Parameter] public int Index { get; set; }
+    private bool _all;
+
+    private string Kind => Block.GetType().Name.Replace("Block", "", StringComparison.Ordinal).ToLowerInvariant();
+    private string Url(string kind) => ResultFiles.Url(Sample, Arguments, Index, kind);
+}

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CivilEngineering.Rust.Native\CivilEngineering.Rust.Native.csproj" />
+  </ItemGroup>
+</Project>

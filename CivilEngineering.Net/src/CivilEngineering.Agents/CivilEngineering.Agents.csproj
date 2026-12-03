@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Engineering agents for CivilEngineering.Net: Structural, BIM, Hydrology, Environment, Transport and Cost Estimation agents that call the framework's analysis tools through an LLM, plus an offline rule-based mode.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.AI\CivilEngineering.AI.csproj" />
+    <ProjectReference Include="..\CivilEngineering.Structural\CivilEngineering.Structural.csproj" />
+    <ProjectReference Include="..\CivilEngineering.Hydrology\CivilEngineering.Hydrology.csproj" />
+    <ProjectReference Include="..\CivilEngineering.BIM\CivilEngineering.BIM.csproj" />
+    <ProjectReference Include="..\CivilEngineering.Environment\CivilEngineering.Environment.csproj" />
+    <ProjectReference Include="..\CivilEngineering.Transport\CivilEngineering.Transport.csproj" />
+  </ItemGroup>
+</Project>

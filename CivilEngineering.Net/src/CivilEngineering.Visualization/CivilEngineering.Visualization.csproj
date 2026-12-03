@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Renderer-agnostic visualization for CivilEngineering.Net: scene graph, glTF 2.0 / GLB export, Three.js scene export, colour maps and SVG drawing for plans, sections and charts.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Geometry\CivilEngineering.Geometry.csproj" />
+  </ItemGroup>
+</Project>

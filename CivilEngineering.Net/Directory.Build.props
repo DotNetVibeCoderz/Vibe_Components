@@ -1,0 +1,29 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Deterministic>true</Deterministic>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+    <!-- Missing XML docs on internals are not worth failing a build over. -->
+    <NoWarn>$(NoWarn);CS1591;NU1507</NoWarn>
+
+    <Version>0.1.0</Version>
+    <Authors>Gravicode Studios (Kang Fadhil)</Authors>
+    <Company>Gravicode Studios</Company>
+    <Product>CivilEngineering.Net</Product>
+    <Copyright>Copyright (c) Gravicode Studios. Made by Gravicode Studios, led by Kang Fadhil.</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageTags>civil-engineering;bim;ifc;gis;structural-analysis;fem;hydrology;digital-twin;cad;dotnet</PackageTags>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageReadmeFile>PACKAGE.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/DotNetVibeCoderz/Vibe_Components</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageProjectUrl>https://github.com/DotNetVibeCoderz/Vibe_Components/tree/main/CivilEngineering.Net</PackageProjectUrl>
+    <IsPackable>false</IsPackable>
+    <RepoRoot>$(MSBuildThisFileDirectory)</RepoRoot>
+  </PropertyGroup>
+</Project>

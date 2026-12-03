@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Geospatial analysis for CivilEngineering.Net: coordinate reference systems (WGS84, UTM, Web Mercator), geodesic distances, GeoJSON, raster grids (DEM/DTM/DSM), terrain analysis, NDVI, contours and point clouds.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Geometry\CivilEngineering.Geometry.csproj" />
+  </ItemGroup>
+</Project>

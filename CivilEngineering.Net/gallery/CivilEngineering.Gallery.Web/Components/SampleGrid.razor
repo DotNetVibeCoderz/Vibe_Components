@@ -1,0 +1,16 @@
+@inherits LocalizedComponent
+<div class="cards">
+    @foreach (var s in Samples)
+    {
+        <article class="card" @key="s.Id" style="--mark:@SampleCatalog.Info(s.Category).Color">
+            <img src="img/samples/@(s.Id).webp" alt="" loading="lazy" width="640" height="360" />
+            <h3><a href="sample/@s.Id">@T[s.Title]</a></h3>
+            <p>@T[s.Summary]</p>
+            <ul class="tags">@foreach (var tag in s.Tags) { <li>@tag</li> }</ul>
+        </article>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IEnumerable<Sample> Samples { get; set; } = [];
+}

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Core primitives for CivilEngineering.Net: double-precision vectors and matrices, tolerances, angles and a dimension-checked unit conversion system (SI, imperial, MKS/kgf).</Description>
+  </PropertyGroup>
+</Project>

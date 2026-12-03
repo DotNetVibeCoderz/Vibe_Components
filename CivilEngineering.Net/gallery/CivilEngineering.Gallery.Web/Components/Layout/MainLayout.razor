@@ -1,0 +1,71 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject GalleryState T
+@inject NavigationManager Nav
+@inject IJSRuntime Js
+
+<a class="skip" href="@($"{Nav.ToBaseRelativePath(Nav.Uri).Split('#')[0]}#main")">@T[Ui.Skip]</a>
+<div class="shell @(_menu ? "menu-open" : "")">
+    <Sidebar OnClose="() => _menu = false" />
+    <button class="scrim" aria-label="@T[Ui.CloseMenu]" tabindex="-1" @onclick="() => _menu = false"></button>
+    <div class="page">
+        <header class="topbar">
+            <button class="icon-button menu-button" aria-label="@T[Ui.Menu]" aria-expanded="@(_menu ? "true" : "false")" @onclick="() => _menu = true">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" /></svg>
+            </button>
+            <nav class="crumbs" aria-label="@T[Ui.Breadcrumb]">
+                <a href="">@T[Ui.Gallery]</a>
+                @if (_category is not null) { <a href="category/@_category.Slug">@T[_category.Title]</a> }
+                @if (_sample is not null) { <span aria-current="page">@T[_sample.Title]</span> }
+            </nav>
+            <a class="topbar-link" href="about">@T[Ui.About]</a>
+            <div class="segmented" role="group" aria-label="@T[Ui.LanguageLabel]">
+                <button aria-pressed="@(T.Indonesian ? "false" : "true")" @onclick="() => Switch(GalleryLanguage.English)" title="English">EN</button>
+                <button aria-pressed="@(T.Indonesian ? "true" : "false")" @onclick="() => Switch(GalleryLanguage.Indonesian)" title="Bahasa Indonesia">ID</button>
+            </div>
+            <button class="icon-button" data-theme-toggle aria-label="@T[Ui.Theme]" title="@T[Ui.Theme]">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="M10 3a7 7 0 0 1 0 14z" class="solid" /></svg>
+            </button>
+        </header>
+        <main id="main" tabindex="-1">@Body</main>
+        <footer class="footer">
+            <span>@T[Ui.Credit]</span>
+            <span>@FrameworkInfo.Name @FrameworkInfo.Version</span>
+        </footer>
+    </div>
+</div>
+
+@code {
+    private bool _menu;
+    private Sample? _sample;
+    private CategoryInfo? _category;
+
+    protected override void OnInitialized()
+    {
+        T.Changed += Refresh;
+        Nav.LocationChanged += Moved;
+        Locate();
+    }
+
+    private void Moved(object? sender, LocationChangedEventArgs e) { _menu = false; Locate(); _ = InvokeAsync(StateHasChanged); }
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    private void Locate()
+    {
+        string[] path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Split('/');
+        _sample = path is ["sample", var id] ? SampleCatalog.Find(id) : null;
+        _category = _sample is not null ? SampleCatalog.Info(_sample.Category) : path is ["category", var slug] ? SampleCatalog.FindCategory(slug) : null;
+    }
+
+    private async Task Switch(GalleryLanguage language)
+    {
+        T.SetLanguage(language);
+        await Js.InvokeVoidAsync("gallery.setLanguage", T.Indonesian ? "id" : "en");
+    }
+
+    public void Dispose()
+    {
+        T.Changed -= Refresh;
+        Nav.LocationChanged -= Moved;
+    }
+}

@@ -1,0 +1,39 @@
+@inherits JsView
+<div class="chart" @ref="Host" role="img" aria-label="@Description"></div>
+
+@code {
+    [Parameter] public LineChartBlock? Line { get; set; }
+    [Parameter] public BarChartBlock? Bar { get; set; }
+    private (ResultBlock?, GalleryLanguage) _key;
+    private object? _data;
+
+    protected override string Module => "./js/charts.js";
+
+    private string Description => Line is not null
+        ? $"{T[Line.YLabel]} / {T[Line.XLabel]}: {string.Join(", ", Line.Series.Select(s => T[s.Name]).Distinct())}"
+        : $"{T[Bar!.ValueLabel]}: {string.Join(", ", Bar.Series.Select(s => T[s.Name]))}";
+
+    protected override object Data()
+    {
+        var key = ((ResultBlock?)Line ?? Bar, T.Language);
+        if (_data is not null && key == _key) return _data;
+        _key = key;
+        return _data = Line is { } l
+            ? new
+            {
+                type = "line", xLabel = T[l.XLabel], yLabel = T[l.YLabel], l.LogX, l.LogY, l.InvertY,
+                marks = l.Marks.Select(Mark),
+                // NaN is not valid JSON: gaps are sent as null. Seven digits are plenty for a screen.
+                series = l.Series.Select((s, i) => new { name = T[s.Name], slot = (s.Slot ?? i) % 6, style = s.Style.ToString().ToLowerInvariant(), x = s.X.Select(Short), y = s.Y.Select(v => double.IsFinite(v) ? Short(v) : (double?)null) }),
+            }
+            : new
+            {
+                type = "bar", valueLabel = T[Bar!.ValueLabel], Bar.Stacked, Bar.Horizontal, categories = Bar.Categories.Select(c => T[c]),
+                marks = Bar.Marks.Select(Mark),
+                series = Bar.Series.Select((s, i) => new { name = T[s.Name], slot = (s.Slot ?? i) % 6, values = s.Values }),
+            };
+
+        object Mark(ReferenceMark m) => new { value = m.Value, label = T[m.Label], vertical = m.Vertical };
+        static double Short(double v) => double.Parse(v.ToString("G7", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture);
+    }
+}

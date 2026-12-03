@@ -1,0 +1,86 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Gravicode Studios",
+  "classifications": [
+    "Civil Engineering",
+    "Web",
+    "Blazor",
+    "BIM"
+  ],
+  "identity": "CivilEngineering.Net.CenetBlazorApp.CSharp",
+  "groupIdentity": "CivilEngineering.Net.CenetBlazorApp",
+  "name": "CivilEngineering.Net Blazor App",
+  "shortName": "cenet-blazor",
+  "description": "A Blazor web app that opens an IFC model, summarises its elements and charts the quantity takeoff.",
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "sourceName": "CenetBlazorApp",
+  "defaultName": "CenetBlazorApp",
+  "preferNameDirectory": true,
+  "symbols": {
+    "CenetVersion": {
+      "type": "parameter",
+      "datatype": "string",
+      "description": "Version of the CivilEngineering.Net packages to reference.",
+      "defaultValue": "0.1.0",
+      "replaces": "0.1.0"
+    },
+    "skipRestore": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "Skip the automatic restore after the project is created.",
+      "defaultValue": "false"
+    },
+    "httpPort": {
+      "type": "generated",
+      "generator": "port",
+      "parameters": {
+        "low": 5000,
+        "high": 5300
+      },
+      "replaces": "5010"
+    },
+    "httpsPort": {
+      "type": "generated",
+      "generator": "port",
+      "parameters": {
+        "low": 7000,
+        "high": 7300
+      },
+      "replaces": "7010"
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "exclude": [
+            "**/bin/**",
+            "**/obj/**",
+            ".template.config/**"
+          ]
+        }
+      ]
+    }
+  ],
+  "primaryOutputs": [
+    {
+      "path": "CenetBlazorApp.csproj"
+    }
+  ],
+  "postActions": [
+    {
+      "condition": "(!skipRestore)",
+      "description": "Restore NuGet packages required by this project.",
+      "manualInstructions": [
+        {
+          "text": "Run 'dotnet restore'"
+        }
+      ],
+      "actionId": "210D431B-A78B-4D2F-B762-4ED3E3EA9025",
+      "continueOnError": true
+    }
+  ]
+}

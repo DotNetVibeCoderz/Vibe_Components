@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>cenet</ToolCommandName>
+    <PackageId>CivilEngineering.Cli</PackageId>
+    <PackageOutputPath>$(RepoRoot)artifacts/packages</PackageOutputPath>
+    <Description>cenet: the CivilEngineering.Net command-line tool. Unit conversion, IFC inspection, clash detection and quantity takeoff, structural analysis from JSON, GIS terrain processing, hydrology, solar analysis, engineering agents and an MCP server for AI assistants.</Description>
+    <PackageReadmeFile Condition="!Exists('$(RepoRoot)PACKAGE.md')"></PackageReadmeFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="$(MSBuildProjectName).Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="$(RepoRoot)assets/icon.png" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="$(RepoRoot)PACKAGE.md" Pack="true" PackagePath="\" Visible="false" Condition="Exists('$(RepoRoot)PACKAGE.md')" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CivilEngineering.Core\CivilEngineering.Core.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Geometry\CivilEngineering.Geometry.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.GIS\CivilEngineering.GIS.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Hydrology\CivilEngineering.Hydrology.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Visualization\CivilEngineering.Visualization.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.BIM\CivilEngineering.BIM.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.CAD\CivilEngineering.CAD.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Rust.Native\CivilEngineering.Rust.Native.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Structural\CivilEngineering.Structural.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Environment\CivilEngineering.Environment.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Transport\CivilEngineering.Transport.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.DigitalTwin\CivilEngineering.DigitalTwin.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.AI\CivilEngineering.AI.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Agents\CivilEngineering.Agents.csproj" />
+  </ItemGroup>
+</Project>

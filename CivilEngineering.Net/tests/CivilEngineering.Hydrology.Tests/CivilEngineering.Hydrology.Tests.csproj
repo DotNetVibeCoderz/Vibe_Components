@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CivilEngineering.Hydrology\CivilEngineering.Hydrology.csproj" />
+  </ItemGroup>
+</Project>

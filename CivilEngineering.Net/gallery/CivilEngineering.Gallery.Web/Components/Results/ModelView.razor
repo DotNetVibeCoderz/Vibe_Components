@@ -1,0 +1,18 @@
+@inherits JsView
+<div class="viewer" @ref="Host">
+    <canvas tabindex="0" aria-label="3D model"></canvas>
+    <p class="viewer-state" data-loading="@T[Ui.LoadingModel]" data-failed="@T[Ui.ModelFailed]">@T[Ui.LoadingModel]</p>
+    <p class="viewer-hint">@T[Ui.Orbit]</p>
+    <div class="viewer-tools"><button class="button small" data-act="fit">@T[Ui.Fit]</button><button class="button small" data-act="edges" aria-pressed="false">@T[Ui.Edges]</button></div>
+    <div class="viewer-info" hidden><header><b></b><button class="icon-button" data-act="close" aria-label="@T[Ui.ClosePanel]"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg></button></header><dl></dl></div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+    [Parameter, EditorRequired] public CameraHint Camera { get; set; } = null!;
+
+    private sealed record Options(string Url, double Azimuth, double Elevation, double Zoom);
+
+    protected override string Module => "./js/viewer.js";
+    protected override object Data() => new Options(Url, Camera.AzimuthDegrees, Camera.ElevationDegrees, Camera.Zoom);
+}

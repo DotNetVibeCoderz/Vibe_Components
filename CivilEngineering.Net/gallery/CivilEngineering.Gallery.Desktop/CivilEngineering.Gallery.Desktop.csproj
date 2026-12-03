@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <RootNamespace>CivilEngineering.Gallery.Desktop</RootNamespace>
+    <AssemblyName>CivilEngineering.Gallery.Desktop</AssemblyName>
+    <Description>CivilEngineering.Net Gallery for the desktop (Avalonia, ThreeNet).</Description>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Fonts.Inter" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="ThreeNet" />
+    <PackageReference Include="ThreeNet.Avalonia" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Gallery.Shared\CivilEngineering.Gallery.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Assets/Fonts: static weights (400, 600, 700, 800; mono 400, 600) instanced from the variable Overpass fonts of the
+         web gallery, latin and latin-ext merged. SIL OFL 1.1 (OFL.txt); the licence reserves no font name. -->
+    <AvaloniaResource Include="Assets\**" />
+    <AvaloniaResource Include="..\..\assets\icon.ico" Link="Assets\icon.ico" />
+    <!-- The sample pictures are shared with the web gallery. -->
+    <AvaloniaResource Include="..\CivilEngineering.Gallery.Web\wwwroot\img\samples\*.webp" Link="Assets\Samples\%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

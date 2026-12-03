@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Environmental simulation for CivilEngineering.Net: solar position and sun path, solar radiation, shadows, daylight, building thermal performance (U-value, OTTV per SNI 6389) and green-building scoring (GREENSHIP, LEED).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Geometry\CivilEngineering.Geometry.csproj" />
+  </ItemGroup>
+</Project>

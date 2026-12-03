@@ -1,0 +1,171 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CivilEngineering.Gallery.Desktop.ViewModels"
+             xmlns:r="using:CivilEngineering.Gallery.Desktop.Rendering"
+             x:Class="CivilEngineering.Gallery.Desktop.Views.SampleView"
+             x:DataType="vm:SampleViewModel">
+  <UserControl.DataTemplates>
+    <!-- Number: text box with unit, and a slider -->
+    <DataTemplate DataType="vm:NumberParameterViewModel">
+      <StackPanel Spacing="5">
+        <TextBlock Text="{Binding Label}" Classes="label" />
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBox Text="{Binding Text}" Classes.bad="{Binding HasError}" />
+          <TextBlock Grid.Column="1" Text="{Binding Unit}" IsVisible="{Binding HasUnit}" FontSize="13.5" Foreground="{DynamicResource Ink3}" VerticalAlignment="Center" Margin="9,2,0,0" TextWrapping="NoWrap" />
+        </Grid>
+        <Slider Minimum="{Binding Minimum}" Maximum="{Binding Maximum}" SmallChange="{Binding Step}" LargeChange="{Binding Step}" Value="{Binding SliderValue}"
+                IsVisible="{Binding HasSlider}" Margin="0,-6,0,-8" />
+        <TextBlock Text="{Binding ErrorText}" IsVisible="{Binding HasError}" Foreground="{DynamicResource Bad}" FontSize="13" />
+      </StackPanel>
+    </DataTemplate>
+    <!-- Choice: segmented for two, drop-down for more -->
+    <DataTemplate DataType="vm:ChoiceParameterViewModel">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding Label}" Classes="label" />
+        <Border Classes="segmented" IsVisible="{Binding IsSegmented}">
+          <ItemsControl ItemsSource="{Binding Options}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:ChoiceOptionViewModel">
+                <Button Classes="seg" Classes.on="{Binding IsSelected}" Command="{Binding ChooseCommand}" HorizontalAlignment="Stretch" Padding="8,7,8,5">
+                  <TextBlock Text="{Binding Label}" TextAlignment="Center" />
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Border>
+        <ComboBox ItemsSource="{Binding Options}" SelectedItem="{Binding Selected}" IsVisible="{Binding IsDropDown}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate DataType="vm:ChoiceOptionViewModel"><TextBlock Text="{Binding Label}" /></DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+      </StackPanel>
+    </DataTemplate>
+    <!-- Text with suggestions -->
+    <DataTemplate DataType="vm:TextParameterViewModel">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding Label}" Classes="label" />
+        <TextBox Text="{Binding Text}" AcceptsReturn="False" TextWrapping="Wrap" MinHeight="58" Classes.bad="{Binding HasError}" />
+        <TextBlock Text="{Binding ErrorText}" IsVisible="{Binding HasError}" Foreground="{DynamicResource Bad}" FontSize="13" />
+        <ItemsControl ItemsSource="{Binding Suggestions}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:SuggestionViewModel">
+              <Button Classes="suggestion" Classes.on="{Binding IsSelected}" Command="{Binding ChooseCommand}" Margin="0,0,0,4">
+                <TextBlock Text="{Binding Text}" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.DataTemplates>
+
+  <Grid RowDefinitions="Auto,Auto,*" Margin="36,0,36,0">
+    <StackPanel Margin="0,6,0,16" Spacing="8">
+      <TextBlock Text="{Binding Title}" Classes="h1" />
+      <TextBlock Text="{Binding Summary}" Classes="lead" />
+    </StackPanel>
+
+    <Border Grid.Row="1" BorderBrush="{DynamicResource Line2}" BorderThickness="0,0,0,1" Margin="0,0,0,18">
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="26">
+          <Button Classes="tab" Classes.on="{Binding IsResultTab}" Content="{Binding Ui.Result}" Command="{Binding SelectTabCommand}" CommandParameter="result" Margin="0,0,0,-1" />
+          <Button Classes="tab" Classes.on="{Binding IsCodeTab}" Content="{Binding Ui.Code}" Command="{Binding SelectTabCommand}" CommandParameter="code" Margin="0,0,0,-1" />
+          <Button Classes="tab" Classes.on="{Binding IsAboutTab}" Content="{Binding Ui.About}" Command="{Binding SelectTabCommand}" CommandParameter="about" Margin="0,0,0,-1" />
+        </StackPanel>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+          <r:Spinner IsVisible="{Binding IsBusy}" Width="13" Height="13" VerticalAlignment="Center" />
+          <TextBlock Text="{Binding RunState}" FontSize="13.5" Foreground="{DynamicResource Ink2}" VerticalAlignment="Center" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+      <!-- Result -->
+      <ScrollViewer x:Name="ResultScroller" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsResultTab}" Padding="0,0,4,0">
+        <StackPanel Margin="0,0,0,28" Spacing="18">
+          <Border Classes="failure" IsVisible="{Binding HasFailure}">
+            <SelectableTextBlock Text="{Binding Failure}" Foreground="{DynamicResource Bad}" FontWeight="SemiBold" TextWrapping="Wrap" />
+          </Border>
+          <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="18" RowDefinitions="88,18,420" IsVisible="{Binding IsWaiting}">
+            <Border Background="{DynamicResource Well}" CornerRadius="8" />
+            <Border Grid.Column="1" Background="{DynamicResource Well}" CornerRadius="8" />
+            <Border Grid.Column="2" Background="{DynamicResource Well}" CornerRadius="8" />
+            <Border Grid.Column="3" Background="{DynamicResource Well}" CornerRadius="8" />
+            <Border Grid.Row="2" Grid.ColumnSpan="4" Background="{DynamicResource Well}" CornerRadius="8" />
+          </Grid>
+          <r:ResultsView x:Name="Results" Run="{Binding Run}" Opacity="{Binding ResultOpacity}" />
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Code -->
+      <Border Classes="sheet" IsVisible="{Binding IsCodeTab}" Margin="0,0,0,24" ClipToBounds="True">
+        <DockPanel>
+          <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="18,9,10,9">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Text="{Binding Ui.CodeNote}" Classes="muted" FontSize="14" VerticalAlignment="Center" />
+              <Button Grid.Column="1" Classes="small" Content="{Binding CopyLabel}" Click="CopyCode" />
+            </Grid>
+          </Border>
+          <ScrollViewer HorizontalScrollBarVisibility="Auto">
+            <Grid ColumnDefinitions="Auto,*" Margin="0,14,24,18">
+              <TextBlock Text="{Binding LineNumbers}" FontFamily="{StaticResource Mono}" FontSize="13.5" LineHeight="21.6" TextAlignment="Right" TextWrapping="NoWrap"
+                         Foreground="{DynamicResource Ink3}" Opacity="0.7" Width="58" Padding="0,0,18,0" />
+              <ContentControl x:Name="CodeHost" Grid.Column="1" />
+            </Grid>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+
+      <!-- About -->
+      <ScrollViewer IsVisible="{Binding IsAboutTab}" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="0,4,0,28">
+          <Grid ColumnDefinitions="*,290" ColumnSpacing="40">
+            <ContentControl x:Name="AboutHost" />
+            <StackPanel Grid.Column="1" Spacing="4">
+              <TextBlock Text="{Binding Ui.Module}" Classes="label muted" />
+              <SelectableTextBlock Text="{Binding Module}" FontFamily="{StaticResource Mono}" FontSize="13.5" TextWrapping="Wrap" Margin="0,0,0,14" />
+              <TextBlock Text="{Binding Ui.Tags}" Classes="label muted" />
+              <ItemsControl ItemsSource="{Binding Tags}" Margin="0,2,0,12">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String"><Border Classes="tag"><TextBlock Text="{Binding}" /></Border></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Text="{Binding Ui.Source}" Classes="label muted" />
+              <SelectableTextBlock Text="{Binding SourcePath}" FontFamily="{StaticResource Mono}" FontSize="12.5" TextWrapping="Wrap" />
+            </StackPanel>
+          </Grid>
+          <TextBlock Text="{Binding Ui.Related}" Classes="h2" Margin="0,36,0,14" />
+          <ItemsControl ItemsSource="{Binding Related}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><r:CardGrid MinCell="280" Gap="18" MaxColumns="3" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="vm:SampleLink"><ContentControl Content="{Binding}" ContentTemplate="{StaticResource SampleCard}" /></DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- Inputs -->
+      <Border Grid.Column="1" Classes="sheet" Width="318" Margin="20,0,0,24" IsVisible="{Binding ShowInputs}" VerticalAlignment="Top" MaxHeight="{Binding $parent[Grid].Bounds.Height}">
+        <DockPanel>
+          <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="18,14,14,6">
+            <TextBlock Text="{Binding Ui.Inputs}" FontSize="16.5" FontWeight="ExtraBold" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="small" Content="{Binding Ui.Reset}" Command="{Binding ResetCommand}" />
+          </Grid>
+          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <ItemsControl ItemsSource="{Binding Parameters}" Margin="18,0,18,14">
+              <ItemsControl.ItemContainerTheme>
+                <ControlTheme TargetType="ContentPresenter">
+                  <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+                  <Setter Property="BorderThickness" Value="0,1,0,0" />
+                  <Setter Property="Padding" Value="0,11,0,11" />
+                </ControlTheme>
+              </ItemsControl.ItemContainerTheme>
+            </ItemsControl>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>

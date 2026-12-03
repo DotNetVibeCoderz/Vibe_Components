@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>CAD interchange for CivilEngineering.Net: DXF reading and writing (lines, polylines, arcs, circles, text, layers) and drawing utilities.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Geometry\CivilEngineering.Geometry.csproj" />
+    <ProjectReference Include="..\CivilEngineering.Visualization\CivilEngineering.Visualization.csproj" />
+  </ItemGroup>
+</Project>

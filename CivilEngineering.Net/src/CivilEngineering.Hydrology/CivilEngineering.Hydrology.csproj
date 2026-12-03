@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Hydrology and hydraulics for CivilEngineering.Net: design rainfall (IDF, Mononobe), rational and SCS methods, watershed delineation (D8), open-channel and pipe hydraulics, drainage design, flood simulation and irrigation demand.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.GIS\CivilEngineering.GIS.csproj" />
+  </ItemGroup>
+</Project>

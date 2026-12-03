@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- Template projects carry their own package versions, exactly as a user gets them. Not packed. -->
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+</Project>

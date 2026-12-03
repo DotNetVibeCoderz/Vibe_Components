@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CivilEngineering.Gallery.Desktop.ViewModels"
+             x:Class="CivilEngineering.Gallery.Desktop.Views.AboutView"
+             x:DataType="vm:AboutViewModel">
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="36,10,36,32" Spacing="28">
+      <Grid ColumnDefinitions="Auto,*" ColumnSpacing="26">
+        <Border CornerRadius="22" ClipToBounds="True" Width="112" Height="112">
+          <Image Source="{Binding Logo}" />
+        </Border>
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="6">
+          <TextBlock Text="CivilEngineering.Net" Classes="h1" />
+          <TextBlock Text="{Binding Ui.AboutTagline}" Classes="lead" />
+          <TextBlock Text="{Binding Ui.Credit}" FontWeight="Bold" FontSize="16" Margin="0,4,0,0" />
+          <TextBlock Text="{Binding Version}" Classes="muted small" />
+        </StackPanel>
+      </Grid>
+      <ContentControl x:Name="Body" />
+      <TextBlock Text="{Binding Renderer}" Classes="muted small" />
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

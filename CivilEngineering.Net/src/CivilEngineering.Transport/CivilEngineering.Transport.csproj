@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Transportation engineering for CivilEngineering.Net: horizontal and vertical road/rail alignment, superelevation, earthwork volumes, traffic flow models, signal timing and microscopic traffic simulation.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Geometry\CivilEngineering.Geometry.csproj" />
+  </ItemGroup>
+</Project>

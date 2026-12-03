@@ -1,0 +1,47 @@
+<Solution>
+  <Folder Name="/gallery/">
+    <Project Path="gallery/CivilEngineering.Gallery.Desktop/CivilEngineering.Gallery.Desktop.csproj" />
+    <Project Path="gallery/CivilEngineering.Gallery.Shared/CivilEngineering.Gallery.Shared.csproj" />
+    <Project Path="gallery/CivilEngineering.Gallery.Web/CivilEngineering.Gallery.Web.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/CivilEngineering.Agents/CivilEngineering.Agents.csproj" />
+    <Project Path="src/CivilEngineering.AI/CivilEngineering.AI.csproj" />
+    <Project Path="src/CivilEngineering.BIM/CivilEngineering.BIM.csproj" />
+    <Project Path="src/CivilEngineering.CAD/CivilEngineering.CAD.csproj" />
+    <Project Path="src/CivilEngineering.Core/CivilEngineering.Core.csproj" />
+    <Project Path="src/CivilEngineering.DigitalTwin/CivilEngineering.DigitalTwin.csproj" />
+    <Project Path="src/CivilEngineering.Environment/CivilEngineering.Environment.csproj" />
+    <Project Path="src/CivilEngineering.Geometry/CivilEngineering.Geometry.csproj" />
+    <Project Path="src/CivilEngineering.GIS/CivilEngineering.GIS.csproj" />
+    <Project Path="src/CivilEngineering.Hydrology/CivilEngineering.Hydrology.csproj" />
+    <Project Path="src/CivilEngineering.Rust.Native/CivilEngineering.Rust.Native.csproj" />
+    <Project Path="src/CivilEngineering.Structural/CivilEngineering.Structural.csproj" />
+    <Project Path="src/CivilEngineering.Transport/CivilEngineering.Transport.csproj" />
+    <Project Path="src/CivilEngineering.Visualization/CivilEngineering.Visualization.csproj" />
+  </Folder>
+  <Folder Name="/templates/">
+    <Project Path="templates/CivilEngineering.Templates/CivilEngineering.Templates.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/CivilEngineering.Agents.Tests/CivilEngineering.Agents.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.AI.Tests/CivilEngineering.AI.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.BIM.Tests/CivilEngineering.BIM.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.CAD.Tests/CivilEngineering.CAD.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.Cli.Tests/CivilEngineering.Cli.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.Core.Tests/CivilEngineering.Core.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.DigitalTwin.Tests/CivilEngineering.DigitalTwin.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.Environment.Tests/CivilEngineering.Environment.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.Gallery.Shared.Tests/CivilEngineering.Gallery.Shared.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.Geometry.Tests/CivilEngineering.Geometry.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.GIS.Tests/CivilEngineering.GIS.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.Hydrology.Tests/CivilEngineering.Hydrology.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.Rust.Native.Tests/CivilEngineering.Rust.Native.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.Structural.Tests/CivilEngineering.Structural.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.Transport.Tests/CivilEngineering.Transport.Tests.csproj" />
+    <Project Path="tests/CivilEngineering.Visualization.Tests/CivilEngineering.Visualization.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/CivilEngineering.Cli/CivilEngineering.Cli.csproj" />
+  </Folder>
+</Solution>

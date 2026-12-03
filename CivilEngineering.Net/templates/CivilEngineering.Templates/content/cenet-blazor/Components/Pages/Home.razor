@@ -1,0 +1,81 @@
+@page "/"
+@rendermode InteractiveServer
+@inject ModelSummaryService Summaries
+@inject ILogger<Home> Logger
+
+<PageTitle>Model summary</PageTitle>
+
+@if (_summary is { } model)
+{
+    <h1>@model.Name</h1>
+    <p class="meta">@model.Schema, @model.StoreyCount storeys</p>
+
+    <label class="upload">
+        <span>Open an IFC file</span>
+        <InputFile OnChange="LoadFile" accept=".ifc" disabled="@_busy" />
+    </label>
+    <p role="status">@_status</p>
+
+    <dl class="figures">
+        <div><dt>Elements</dt><dd>@model.ElementCount</dd></div>
+        <div><dt>Hard clashes</dt><dd>@model.HardClashes</dd></div>
+        <div><dt>Total volume</dt><dd>@model.Quantities.Sum(q => q.Volume).ToString("N1") m³</dd></div>
+    </dl>
+
+    <div class="chart">@((MarkupString)model.VolumeChartSvg)</div>
+
+    <div class="table">
+        <table>
+            <caption>Quantity takeoff</caption>
+            <thead>
+                <tr><th>Type</th><th>Count</th><th>Volume (m³)</th><th>Area (m²)</th><th>Length (m)</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var q in model.Quantities)
+                {
+                    <tr>
+                        <td>@q.Key</td>
+                        <td>@q.Count</td>
+                        <td>@q.Volume.ToString("N2")</td>
+                        <td>@q.Area.ToString("N2")</td>
+                        <td>@q.Length.ToString("N2")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private const long MaxFileSize = 100 * 1024 * 1024;
+
+    private ModelSummary? _summary;
+    private string _status = "Showing the built-in sample office.";
+    private bool _busy;
+
+    protected override void OnInitialized() => _summary = Summaries.LoadSample();
+
+    private async Task LoadFile(InputFileChangeEventArgs e)
+    {
+        _busy = true;
+        _status = $"Reading {e.File.Name}...";
+        try
+        {
+            using var buffer = new MemoryStream();
+            await using (Stream upload = e.File.OpenReadStream(MaxFileSize))
+                await upload.CopyToAsync(buffer);
+            buffer.Position = 0;
+            _summary = await Task.Run(() => Summaries.Load(buffer));
+            _status = $"Showing {e.File.Name}.";
+        }
+        catch (Exception ex) when (ex is FormatException or IOException)
+        {
+            Logger.LogWarning(ex, "Could not read {File}", e.File.Name);
+            _status = $"{e.File.Name} could not be read: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

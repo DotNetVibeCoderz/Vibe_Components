@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Infrastructure digital twins for CivilEngineering.Net: asset and sensor models, telemetry ingestion (in-memory, MQTT-style topics), time series, rules and alerts, and structural health monitoring.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Geometry\CivilEngineering.Geometry.csproj" />
+  </ItemGroup>
+</Project>

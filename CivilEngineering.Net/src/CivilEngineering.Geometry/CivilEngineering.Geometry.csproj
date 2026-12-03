@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Computational geometry for CivilEngineering.Net: polygons, curves (Bézier, B-spline, arcs), Delaunay triangulation, Voronoi diagrams, convex hulls, ear-clipping, triangle meshes with OBJ/STL export, and KD-tree / BVH spatial indices.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Core\CivilEngineering.Core.csproj" />
+  </ItemGroup>
+</Project>

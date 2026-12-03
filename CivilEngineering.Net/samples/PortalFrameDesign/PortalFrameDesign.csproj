@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>PortalFrameDesign</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CivilEngineering.Structural\CivilEngineering.Structural.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Visualization\CivilEngineering.Visualization.csproj" />
+  </ItemGroup>
+</Project>

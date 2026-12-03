@@ -1,0 +1,44 @@
+@page "/"
+@inherits LocalizedComponent
+<PageTitle>CivilEngineering.Net @T[Ui.Gallery]</PageTitle>
+<HeadContent><meta name="description" content="@T[Ui.HeroText]" /></HeadContent>
+
+<section class="hero">
+    <div class="hero-text">
+        <h1>@T[Ui.HeroTitle]</h1>
+        <div>
+            <p>@T[Ui.HeroText]</p>
+            <p class="hero-actions">
+                <a class="button solid" href="sample/ifc-viewer">@T[Ui.HeroStart]</a>
+                <a class="button" href="sample/flood-inundation">@T[Ui.HeroFlood]</a>
+            </p>
+        </div>
+    </div>
+    <LongSection />
+</section>
+
+<section class="block">
+    <h2>@T[Ui.Directory]</h2>
+    <div class="directory">
+        @foreach (var c in SampleCatalog.Categories)
+        {
+            var samples = SampleCatalog.In(c.Category).ToList();
+            <article class="domain" style="--mark:@c.Color" @key="c.Slug">
+                <a class="domain-image" href="category/@c.Slug" tabindex="-1" aria-hidden="true"><img src="img/samples/@(c.Cover).webp" alt="" loading="lazy" width="640" height="360" /></a>
+                <div>
+                    <h3><a href="category/@c.Slug">@T[c.Title]</a></h3>
+                    <p>@T[c.Summary]</p>
+                    <ul>
+                        @foreach (var s in samples) { <li><a href="sample/@s.Id">@T[s.Title]</a></li> }
+                    </ul>
+                </div>
+            </article>
+        }
+    </div>
+</section>
+
+<section class="block">
+    <h2>@T[Ui.ModulesTitle]</h2>
+    <p class="lead">@T[Ui.ModulesText]</p>
+    <ModuleStack />
+</section>

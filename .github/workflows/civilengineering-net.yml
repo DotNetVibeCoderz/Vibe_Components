@@ -1,0 +1,142 @@
+name: CivilEngineering.Net
+
+# CI for every change under CivilEngineering.Net/, and NuGet publishing when a tag like civilengineering-net-v0.1.0
+# is pushed (or when started manually with "publish" ticked). Uses the NUGET_API_KEY repository secret.
+# The Rust kernels are built for every runtime and packed into CivilEngineering.Rust.Native.
+
+on:
+  push:
+    branches: [main]
+    paths: ["CivilEngineering.Net/**", ".github/workflows/civilengineering-net.yml"]
+    tags: ["civilengineering-net-v*"]
+  pull_request:
+    paths: ["CivilEngineering.Net/**", ".github/workflows/civilengineering-net.yml"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish packages to NuGet"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: civilengineering-net-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  kernels:
+    name: Rust kernels (${{ matrix.rid }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: windows-latest,   target: x86_64-pc-windows-msvc,    rid: win-x64,     file: cenet_native.dll }
+          - { os: ubuntu-22.04,     target: x86_64-unknown-linux-gnu,  rid: linux-x64,   file: libcenet_native.so }
+          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, rid: linux-arm64, file: libcenet_native.so }
+          - { os: macos-latest,     target: aarch64-apple-darwin,      rid: osx-arm64,   file: libcenet_native.dylib }
+          - { os: macos-latest,     target: x86_64-apple-darwin,       rid: osx-x64,     file: libcenet_native.dylib }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: CivilEngineering.Net/native/cenet_native
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup update stable --no-self-update
+          rustup target add ${{ matrix.target }}
+
+      - name: Test
+        if: matrix.target != 'x86_64-apple-darwin'
+        run: cargo test --release
+
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cenet-kernels-${{ matrix.rid }}
+          path: CivilEngineering.Net/native/cenet_native/target/${{ matrix.target }}/release/${{ matrix.file }}
+          if-no-files-found: error
+
+  build:
+    needs: kernels
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: CivilEngineering.Net
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: CivilEngineering.Net/global.json
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: cenet-kernels-*
+          path: kernels
+
+      - name: Place Rust kernels
+        run: |
+          for d in ../kernels/cenet-kernels-*; do
+            rid="${d##*cenet-kernels-}"
+            mkdir -p "native/runtimes/$rid/native"
+            cp "$d"/* "native/runtimes/$rid/native/"
+          done
+          find native/runtimes -type f
+
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/civilengineering-net-v* ]]; then
+            echo "args=-p:Version=${GITHUB_REF#refs/tags/civilengineering-net-v}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        run: dotnet build CivilEngineering.Net.slnx -c Release -p:SkipRustBuild=true ${{ steps.version.outputs.args }}
+
+      - name: Test
+        run: dotnet test CivilEngineering.Net.slnx -c Release --no-build
+
+      - name: Pack
+        run: |
+          for p in src/*/ tools/CivilEngineering.Cli templates/CivilEngineering.Templates; do
+            dotnet pack "$p" -c Release --no-build -p:SkipRustBuild=true -p:PackageOutputPath="$(pwd -W)/artifacts/packages" ${{ steps.version.outputs.args }}
+          done
+          ls artifacts/packages
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: civilengineering-net-packages
+          path: CivilEngineering.Net/artifacts/packages/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/civilengineering-net-v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: civilengineering-net-packages
+          path: packages
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Push to NuGet
+        working-directory: packages
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: dotnet nuget push "*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

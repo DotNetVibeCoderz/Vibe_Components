@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Shared sample catalogue for the CivilEngineering.Net Gallery (Blazor web and Avalonia desktop).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\CivilEngineering.Core\CivilEngineering.Core.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Geometry\CivilEngineering.Geometry.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.GIS\CivilEngineering.GIS.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Hydrology\CivilEngineering.Hydrology.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Visualization\CivilEngineering.Visualization.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.BIM\CivilEngineering.BIM.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.CAD\CivilEngineering.CAD.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Rust.Native\CivilEngineering.Rust.Native.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Structural\CivilEngineering.Structural.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Environment\CivilEngineering.Environment.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.Transport\CivilEngineering.Transport.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.DigitalTwin\CivilEngineering.DigitalTwin.csproj" />
+    <ProjectReference Include="..\..\src\CivilEngineering.AI\CivilEngineering.AI.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The source of every sample is embedded so the Code tab shows exactly the code that runs. -->
+    <EmbeddedResource Include="Samples\**\*.cs" LogicalName="SampleSource/%(Filename).cs" />
+  </ItemGroup>
+</Project>

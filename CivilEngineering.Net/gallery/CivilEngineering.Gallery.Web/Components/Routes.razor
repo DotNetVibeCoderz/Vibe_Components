@@ -1,0 +1,12 @@
+@inject GalleryState State
+<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFoundPage)">
+    <Found Context="routeData">
+        <RouteView RouteData="routeData" DefaultLayout="typeof(MainLayout)" />
+        <FocusOnNavigate RouteData="routeData" Selector="h1" />
+    </Found>
+</Router>
+
+@code {
+    [Parameter] public string InitialLanguage { get; set; } = "en";
+    protected override void OnInitialized() => State.Initialize(GalleryState.Parse(InitialLanguage));
+}

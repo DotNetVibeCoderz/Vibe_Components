@@ -1,0 +1,21 @@
+[package]
+name = "cenet_native"
+version = "0.1.0"
+edition = "2021"
+description = "Native kernels for CivilEngineering.Net: sparse SPD solver (RCM + skyline Cholesky), DEM slope/hillshade, point-cloud voxel downsampling."
+license = "MIT"
+publish = false
+
+[lib]
+name = "cenet_native"
+crate-type = ["cdylib", "rlib"]
+
+# std-only on purpose: no network access is needed to build, and the C ABI stays small.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+# Unwinding is required so that catch_unwind can stop panics at the FFI boundary.
+panic = "unwind"

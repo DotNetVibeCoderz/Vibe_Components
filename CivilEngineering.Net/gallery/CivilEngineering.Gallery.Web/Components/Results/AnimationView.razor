@@ -1,0 +1,21 @@
+@inherits JsView
+<div class="player" @ref="Host">
+    <canvas style="aspect-ratio:@Ratio"></canvas>
+    <div class="player-bar">
+        <button class="icon-button play" data-act="play" aria-label="@T[Ui.Play]" data-play="@T[Ui.Play]" data-pause="@T[Ui.Pause]"><svg viewBox="0 0 20 20" aria-hidden="true"><path class="solid" d="M6 4l10 6-10 6z" /></svg></button>
+        <input type="range" min="0" value="0" step="1" aria-label="@T[Ui.Frame]" />
+        <output></output>
+        <button class="button small" data-act="speed" aria-label="@T[Ui.Speed]">1×</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Url { get; set; } = "";
+    [Parameter] public double Width { get; set; }
+    [Parameter] public double Height { get; set; }
+    private string Ratio => FormattableString.Invariant($"{Width:0.##}/{Height:0.##}");
+
+    private sealed record Options(string Url);
+    protected override string Module => "./js/animation.js";
+    protected override object Data() => new Options(Url);
+}

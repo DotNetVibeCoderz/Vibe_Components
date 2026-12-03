@@ -1,0 +1,30 @@
+@inherits LocalizedComponent
+<div class="stack">
+    @foreach (var (label, names) in Layers)
+    {
+        <div class="layer">
+            <h3>@T[label]</h3>
+            <ul>
+                @foreach (var name in names)
+                {
+                    var m = SampleCatalog.Modules.First(x => x.Name == "CivilEngineering." + name);
+                    <li style="--mark:@(m.Category is { } c ? SampleCatalog.Info(c).Color : "var(--ink-3)")">
+                        @if (m.Category is { } category) { <a href="category/@SampleCatalog.Info(category).Slug">@name</a> }
+                        else { <b>@name</b> }
+                        <span>@T[m.Summary]</span>
+                    </li>
+                }
+            </ul>
+        </div>
+    }
+</div>
+
+@code {
+    private static readonly (LocalizedText Label, string[] Names)[] Layers =
+    [
+        (Ui.LayerAi, ["AI"]),
+        (Ui.LayerDomain, ["Structural", "Hydrology", "Environment", "Transport", "DigitalTwin"]),
+        (Ui.LayerOutput, ["BIM", "CAD", "GIS", "Visualization"]),
+        (Ui.LayerCore, ["Geometry", "Core", "Rust.Native"]),
+    ];
+}

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Structural analysis for CivilEngineering.Net: 2D/3D frame and truss finite-element solver, load combinations, modal and response-spectrum analysis (SNI 1726), and member design checks (SNI 2847 / ACI 318, AISC 360).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Geometry\CivilEngineering.Geometry.csproj" />
+    <ProjectReference Include="..\CivilEngineering.Rust.Native\CivilEngineering.Rust.Native.csproj" />
+  </ItemGroup>
+
+</Project>

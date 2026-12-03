@@ -1,0 +1,60 @@
+@inherits LocalizedComponent
+<aside class="inputs" aria-label="@T[Ui.Inputs]">
+    <header><h2>@T[Ui.Inputs]</h2><button class="button small" @onclick="OnReset">@T[Ui.Reset]</button></header>
+    @foreach (var p in Sample.Parameters)
+    {
+        string id = $"in-{Sample.Id}-{p.Name}", value = Values[p.Name];
+        bool bad = Errors.TryGetValue(p.Name, out var error);
+        <div class="input @(bad ? "bad" : "")" @key="id">
+            <label for="@id">@T[p.Label]</label>
+            @switch (p)
+            {
+                case NumberParameter n:
+                    <span class="number">
+                        <input id="@id" type="text" inputmode="decimal" value="@value" aria-invalid="@(bad ? "true" : "false")" aria-describedby="@(bad ? id + "-e" : null)" @onchange="e => Send(n, e)" />
+                        @if (n.Unit is not null) { <em>@T[n.Unit]</em> }
+                    </span>
+                    if (n.Max - n.Min < 1e6)
+                    {
+                        <input type="range" aria-label="@T[p.Label]" min="@Text(n.Min)" max="@Text(n.Max)" step="@Text(n.Step)" value="@value" style="--at:@Share(n, value)"
+                               @oninput="e => Preview(n, e)" @onchange="e => Send(n, e)" />
+                    }
+                    break;
+                case ChoiceParameter { Options.Count: <= 2 } c:
+                    <span class="segmented fill" role="group" aria-label="@T[p.Label]">
+                        @foreach (var o in c.Options)
+                        {
+                            <button id="@(o == c.Options[0] ? id : null)" aria-pressed="@(value == o.Value ? "true" : "false")" @onclick="() => OnChange.InvokeAsync((c.Name, o.Value))">@T[o.Label]</button>
+                        }
+                    </span>
+                    break;
+                case ChoiceParameter c:
+                    <select id="@id" value="@value" @onchange="e => Send(c, e)">
+                        @foreach (var o in c.Options) { <option value="@o.Value">@T[o.Label]</option> }
+                    </select>
+                    break;
+                case TextParameter t:
+                    <textarea id="@id" rows="2" maxlength="500" value="@value" data-submit-on-enter @onchange="e => Send(t, e)"></textarea>
+                    <div class="suggestions">
+                        @foreach (var s in t.Suggestions) { <button aria-pressed="@(s == value ? "true" : "false")" @onclick="() => OnChange.InvokeAsync((t.Name, s))">@s</button> }
+                    </div>
+                    break;
+            }
+            @if (bad) { <p class="input-error" id="@(id + "-e")">@T[error!]</p> }
+        </div>
+    }
+</aside>
+
+@code {
+    [Parameter, EditorRequired] public Sample Sample { get; set; } = null!;
+    [Parameter, EditorRequired] public Dictionary<string, string> Values { get; set; } = null!;
+    [Parameter] public IReadOnlyDictionary<string, LocalizedText> Errors { get; set; } = new Dictionary<string, LocalizedText>();
+    [Parameter] public EventCallback<(string Name, string Value)> OnChange { get; set; }
+    [Parameter] public EventCallback OnReset { get; set; }
+
+    private void Preview(NumberParameter p, ChangeEventArgs e) => Values[p.Name] = e.Value?.ToString() ?? "";
+    private Task Send(SampleParameter p, ChangeEventArgs e) => OnChange.InvokeAsync((p.Name, e.Value?.ToString() ?? ""));
+    private static string Text(double v) => v.ToString("R", CultureInfo.InvariantCulture);
+    private static string Share(NumberParameter n, string value) =>
+        double.TryParse(value, CultureInfo.InvariantCulture, out double v) ? Text(Math.Round(Math.Clamp((v - n.Min) / (n.Max - n.Min), 0, 1), 4)) : "0";
+}

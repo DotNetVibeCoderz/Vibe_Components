@@ -1,0 +1,24 @@
+@page "/category/{Slug}"
+@inherits LocalizedComponent
+@inject NavigationManager Nav
+@if (_info is not null)
+{
+    <PageTitle>@T[_info.Title] | CivilEngineering.Net</PageTitle>
+    <header class="page-head" style="--mark:@_info.Color">
+        <h1 tabindex="-1">@T[_info.Title]</h1>
+        <p class="lead">@T[_info.Summary]</p>
+        <p class="package">@T[Ui.Module] <code>@_info.Module</code></p>
+    </header>
+    <SampleGrid Samples="SampleCatalog.In(_info.Category)" />
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+    private CategoryInfo? _info;
+
+    protected override void OnParametersSet()
+    {
+        _info = SampleCatalog.FindCategory(Slug);
+        if (_info is null) Nav.NotFound();
+    }
+}

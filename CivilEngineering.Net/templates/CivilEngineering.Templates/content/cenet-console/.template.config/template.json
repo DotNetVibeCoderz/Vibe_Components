@@ -1,0 +1,66 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Gravicode Studios",
+  "classifications": [
+    "Civil Engineering",
+    "Console"
+  ],
+  "identity": "CivilEngineering.Net.CenetConsoleApp.CSharp",
+  "groupIdentity": "CivilEngineering.Net.CenetConsoleApp",
+  "name": "CivilEngineering.Net Console App",
+  "shortName": "cenet-console",
+  "description": "A console app that analyses a steel beam with CivilEngineering.Net and checks it against SNI 1729:2020.",
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "sourceName": "CenetConsoleApp",
+  "defaultName": "CenetConsoleApp",
+  "preferNameDirectory": true,
+  "symbols": {
+    "CenetVersion": {
+      "type": "parameter",
+      "datatype": "string",
+      "description": "Version of the CivilEngineering.Net packages to reference.",
+      "defaultValue": "0.1.0",
+      "replaces": "0.1.0"
+    },
+    "skipRestore": {
+      "type": "parameter",
+      "datatype": "bool",
+      "description": "Skip the automatic restore after the project is created.",
+      "defaultValue": "false"
+    }
+  },
+  "sources": [
+    {
+      "modifiers": [
+        {
+          "exclude": [
+            "**/bin/**",
+            "**/obj/**",
+            ".template.config/**"
+          ]
+        }
+      ]
+    }
+  ],
+  "primaryOutputs": [
+    {
+      "path": "CenetConsoleApp.csproj"
+    }
+  ],
+  "postActions": [
+    {
+      "condition": "(!skipRestore)",
+      "description": "Restore NuGet packages required by this project.",
+      "manualInstructions": [
+        {
+          "text": "Run 'dotnet restore'"
+        }
+      ],
+      "actionId": "210D431B-A78B-4D2F-B762-4ED3E3EA9025",
+      "continueOnError": true
+    }
+  ]
+}

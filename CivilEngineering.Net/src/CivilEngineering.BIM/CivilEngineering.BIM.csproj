@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Open BIM for CivilEngineering.Net: IFC (STEP / ISO 10303-21) reading and writing for IFC2x3, IFC4 and IFC4x3, a BIM query engine, geometry extraction, clash detection, quantity takeoff and glTF export.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Geometry\CivilEngineering.Geometry.csproj" />
+    <ProjectReference Include="..\CivilEngineering.Visualization\CivilEngineering.Visualization.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,69 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>High-performance native kernels for CivilEngineering.Net written in Rust (sparse solvers, point-cloud and terrain processing) with automatic managed fallback.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Core\CivilEngineering.Core.csproj" />
+  </ItemGroup>
+
+  <!--
+    Rust native library (native/cenet_native).
+    * When cargo is on PATH, `cargo build -(-)release` runs before Build. The target is incremental
+      (Inputs = *.rs + Cargo.toml, Outputs = the library), so unchanged sources cost nothing.
+    * Skip it with -p:SkipRustBuild=true. Without cargo the build still succeeds and every API
+      uses its managed fallback.
+    * The produced library is copied to the output directory (and, through project references,
+      to dependants) and packed into the NuGet package under runtimes/<rid>/native.
+  -->
+  <PropertyGroup>
+    <RustCrateDir>$([MSBuild]::NormalizeDirectory('$(RepoRoot)', 'native', 'cenet_native'))</RustCrateDir>
+    <RustManifest>$(RustCrateDir)Cargo.toml</RustManifest>
+    <RustLibFileName Condition="$([MSBuild]::IsOSPlatform('Windows'))">cenet_native.dll</RustLibFileName>
+    <RustLibFileName Condition="'$(RustLibFileName)' == '' and $([MSBuild]::IsOSPlatform('OSX'))">libcenet_native.dylib</RustLibFileName>
+    <RustLibFileName Condition="'$(RustLibFileName)' == ''">libcenet_native.so</RustLibFileName>
+    <RustLibPath>$([MSBuild]::NormalizePath('$(RustCrateDir)', 'target', 'release', '$(RustLibFileName)'))</RustLibPath>
+    <RustRid Condition="'$(RustRid)' == '' and '$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</RustRid>
+    <RustRid Condition="'$(RustRid)' == ''">$(NETCoreSdkPortableRuntimeIdentifier)</RustRid>
+    <RustRid Condition="'$(RustRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</RustRid>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <RustSource Include="$(RustCrateDir)src\**\*.rs" />
+    <RustSource Include="$(RustManifest)" />
+    <None Include="$(RustCrateDir)src\**\*.rs;$(RustManifest)" Link="native\%(RecursiveDir)%(Filename)%(Extension)" Pack="false" />
+  </ItemGroup>
+
+  <!--
+    Prebuilt libraries for every platform, placed under native/runtimes/<rid>/native by the CI workflow
+    (which then builds with -p:SkipRustBuild=true). Absent in a normal checkout.
+  -->
+  <ItemGroup>
+    <None Include="$(RepoRoot)native/runtimes/**/*" Link="runtimes/%(RecursiveDir)%(Filename)%(Extension)" Visible="false"
+          CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="runtimes/%(RecursiveDir)" />
+  </ItemGroup>
+
+  <Target Name="CenetDetectCargo" Condition="'$(SkipRustBuild)' != 'true' and Exists('$(RustManifest)')">
+    <Exec Command="cargo --version" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true"
+          StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="_CenetCargoExitCode" />
+    </Exec>
+  </Target>
+
+  <Target Name="CenetBuildRust" BeforeTargets="BeforeBuild" DependsOnTargets="CenetDetectCargo"
+          Condition="'$(SkipRustBuild)' != 'true' and Exists('$(RustManifest)')"
+          Inputs="@(RustSource)" Outputs="$(RustLibPath)">
+    <Message Importance="high" Condition="'$(_CenetCargoExitCode)' != '0'"
+             Text="cenet_native: cargo was not found, building without the Rust library (managed fallback will be used)." />
+    <Exec Condition="'$(_CenetCargoExitCode)' == '0'" Command="cargo build --release --manifest-path &quot;$(RustManifest)&quot;" />
+    <!-- cargo leaves the file untouched when nothing changed; touch keeps the incremental check satisfied. -->
+    <Touch Condition="'$(_CenetCargoExitCode)' == '0' and Exists('$(RustLibPath)')" Files="$(RustLibPath)" />
+  </Target>
+
+  <Target Name="CenetIncludeRustLibrary" BeforeTargets="AssignTargetPaths;_GetPackageFiles" Condition="Exists('$(RustLibPath)')">
+    <ItemGroup>
+      <None Include="$(RustLibPath)" Link="$(RustLibFileName)" Visible="false"
+            CopyToOutputDirectory="PreserveNewest"
+            Pack="true" PackagePath="runtimes/$(RustRid)/native/" />
+    </ItemGroup>
+  </Target>
+</Project>

@@ -1,0 +1,137 @@
+@page "/sample/{Id}"
+@inherits LocalizedComponent
+@inject NavigationManager Nav
+@inject SampleRunner Runner
+@inject IJSRuntime Js
+@if (_sample is not null)
+{
+    var info = SampleCatalog.Info(_sample.Category);
+    <PageTitle>@T[_sample.Title] | CivilEngineering.Net</PageTitle>
+    <HeadContent><meta name="description" content="@T[_sample.Summary]" /></HeadContent>
+    <header class="page-head" style="--mark:@info.Color">
+        <h1 tabindex="-1">@T[_sample.Title]</h1>
+        <p class="lead">@T[_sample.Summary]</p>
+    </header>
+    <div class="tabs" role="tablist">
+        @foreach (var (tab, label) in Tabs)
+        {
+            <button role="tab" id="tab-@tab" aria-selected="@(_tab == tab ? "true" : "false")" aria-controls="panel" @onclick="() => _tab = tab">@T[label]</button>
+        }
+        <span class="run-state" role="status">
+            @if (_busy) { <i class="working"></i> @T[Ui.Calculating] }
+            else if (_run is not null) { @T[Ui.CalculatedIn] <b>@(_run.Milliseconds < 10 ? Format.Number(_run.Milliseconds, 1) : Format.Number(_run.Milliseconds, 0)) ms</b> }
+        </span>
+    </div>
+    <div class="workspace @(_sample.Parameters.Count == 0 || _tab != "result" ? "wide" : "")">
+        <div id="panel" role="tabpanel" aria-labelledby="tab-@_tab" class="results @(_busy ? "stale" : "")">
+            @switch (_tab)
+            {
+                case "code":
+                    <section class="code">
+                        <header><p>@T[Ui.CodeNote]</p><button class="button small" @onclick="Copy">@T[_copied ? Ui.Copied : Ui.Copy]</button></header>
+                        <pre><code>@((MarkupString)CodeHighlighter.ToHtml(_sample.Code))</code></pre>
+                    </section>
+                    break;
+                case "about":
+                    <div class="about-grid">
+                        <div class="prose">@((MarkupString)Markdown.ToHtml(T[_sample.About]))</div>
+                        <dl class="facts">
+                            <dt>@T[Ui.Module]</dt><dd><code>@info.Module</code></dd>
+                            <dt>@T[Ui.Tags]</dt><dd><ul class="tags">@foreach (var tag in _sample.Tags) { <li>@tag</li> }</ul></dd>
+                            <dt>@T[Ui.Source]</dt><dd><code>@_sample.SourcePath</code></dd>
+                        </dl>
+                    </div>
+                    <h2>@T[Ui.Related]</h2>
+                    <SampleGrid Samples="SampleCatalog.In(_sample.Category).Where(s => s != _sample).Take(3)" />
+                    break;
+                default:
+                    if (_failed) { <p class="failure" role="alert">@T[Ui.Failed]</p> }
+                    else if (_run is not null && _shown is not null)
+                    {
+                        <div class="blocks">
+                            @foreach (var (block, i) in _run.Result.Blocks.Select((b, i) => (b, i)))
+                            {
+                                <BlockView @key="(_sample.Id, i)" Block="block" Sample="_sample" Arguments="_shown" Index="i" />
+                            }
+                        </div>
+                    }
+                    else { <div class="skeleton" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div> }
+                    break;
+            }
+        </div>
+        @if (_sample.Parameters.Count > 0 && _tab == "result")
+        {
+            <ParameterPanel Sample="_sample" Values="_values" Errors="_errors" OnChange="Change" OnReset="Reset" />
+        }
+    </div>
+}
+
+@code {
+    private static readonly (string Tab, LocalizedText Label)[] Tabs = [("result", Ui.Result), ("code", Ui.Code), ("about", Ui.About)];
+
+    [Parameter] public string Id { get; set; } = "";
+    private Sample? _sample;
+    private string _tab = "result";
+    private Dictionary<string, string> _values = [];
+    private IReadOnlyDictionary<string, LocalizedText> _errors = new Dictionary<string, LocalizedText>();
+    private SampleArguments? _shown;
+    private SampleRun? _run;
+    private bool _busy, _failed, _copied;
+    private int _request;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var sample = SampleCatalog.Find(Id);
+        if (sample is null) { Nav.NotFound(); return; }
+        if (sample == _sample) return;
+        _sample = sample;
+        (_tab, _run, _shown, _copied) = ("result", null, null, false);
+        _values = sample.Parameters.ToDictionary(p => p.Name, p => p.DefaultText);
+        // A shared link may carry inputs: /sample/portal-frame?span=30
+        var query = System.Web.HttpUtility.ParseQueryString(new Uri(Nav.Uri).Query);
+        foreach (var p in sample.Parameters) if (query[p.Name] is { } v) _values[p.Name] = v;
+        if (query["tab"] is "code" or "about") _tab = query["tab"]!;
+        // The static prerender shows the skeleton; the circuit runs the sample.
+        if (RendererInfo.IsInteractive) await RunAsync();
+    }
+
+    private async Task Change((string Name, string Value) change)
+    {
+        _values[change.Name] = change.Value;
+        await RunAsync();
+    }
+
+    private async Task Reset()
+    {
+        _values = _sample!.Parameters.ToDictionary(p => p.Name, p => p.DefaultText);
+        await RunAsync();
+    }
+
+    private async Task RunAsync()
+    {
+        int request = ++_request;
+        if (!SampleArguments.TryCreate(_sample!, _values, out var arguments, out _errors)) { _busy = false; return; }
+        _busy = true;
+        StateHasChanged();
+        try
+        {
+            var run = await Runner.RunAsync(_sample!, arguments);
+            if (request != _request) return;      // a newer change is on its way
+            (_run, _shown, _failed) = (run, arguments, false);
+        }
+        catch (Exception)
+        {
+            if (request != _request) return;      // logged by the runner
+            _failed = true;
+        }
+        _busy = false;
+    }
+
+    private async Task Copy()
+    {
+        _copied = await Js.InvokeAsync<bool>("gallery.copy", _sample!.Code);
+        StateHasChanged();
+        await Task.Delay(1800);
+        _copied = false;
+    }
+}

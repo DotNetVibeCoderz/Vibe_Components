@@ -1,0 +1,37 @@
+@inject IHttpContextAccessor Http
+<!DOCTYPE html>
+<html lang="@_language" data-theme="@_theme">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <base href="/" />
+    <ResourcePreloader />
+    <link rel="preload" href="fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="@Assets["css/gallery.css"]" />
+    <link rel="icon" href="favicon.ico" />
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+<body>
+    <Routes @rendermode="InteractiveServer" InitialLanguage="@_language" />
+    <div id="blazor-error-ui" role="alert">
+        Something went wrong. <a href=".">Reload the page</a> / Terjadi kesalahan. <a href=".">Muat ulang halaman</a>
+    </div>
+    <script src="@Assets["js/gallery.js"]" type="module"></script>
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+</html>
+
+@code {
+    private string _language = "en";
+    private string? _theme;
+
+    protected override void OnInitialized()
+    {
+        var request = Http.HttpContext?.Request;
+        string? wanted = request?.Query["lang"].FirstOrDefault() ?? request?.Cookies["lang"];
+        _language = wanted == "id" ? "id" : "en";
+        string? theme = request?.Query["theme"].FirstOrDefault() ?? request?.Cookies["theme"];
+        _theme = theme is "light" or "dark" ? theme : null;
+    }
+}

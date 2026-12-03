@@ -1,0 +1,40 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CenetAvaloniaApp.ViewModels"
+        x:Class="CenetAvaloniaApp.Views.MainWindow"
+        x:DataType="vm:MainWindowViewModel"
+        Title="CenetAvaloniaApp"
+        Width="940" Height="560" MinWidth="880" MinHeight="520">
+  <Grid ColumnDefinitions="260,*" Margin="24">
+    <StackPanel Spacing="8" Margin="0,0,32,0">
+      <TextBlock Text="Steel beam" FontSize="22" FontWeight="SemiBold" />
+      <TextBlock Text="{Binding SpanText}" Margin="0,12,0,0" />
+      <Slider Minimum="2" Maximum="15" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding Span}" AutomationProperties.Name="Span" />
+      <TextBlock Text="{Binding DeadText}" />
+      <Slider Minimum="0" Maximum="50" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding Dead}" AutomationProperties.Name="Dead load" />
+      <TextBlock Text="{Binding LiveText}" />
+      <Slider Minimum="0.5" Maximum="50" TickFrequency="0.5" IsSnapToTickEnabled="True" Value="{Binding Live}" AutomationProperties.Name="Live load" />
+      <TextBlock Text="Section" />
+      <ComboBox ItemsSource="{Binding Sections}" SelectedItem="{Binding SectionName}" HorizontalAlignment="Stretch" AutomationProperties.Name="Section" />
+    </StackPanel>
+
+    <DockPanel Grid.Column="1">
+      <TextBlock DockPanel.Dock="Bottom" Text="{Binding Credit}" Opacity="0.7" FontSize="12" />
+      <StackPanel Spacing="16">
+        <TextBlock Text="Factored bending moment" FontSize="16" FontWeight="SemiBold" />
+        <Canvas Width="560" Height="180" HorizontalAlignment="Left">
+          <Polygon Points="{Binding DiagramPoints}" Fill="#330B78B0" Stroke="#0B78B0" StrokeThickness="2" />
+          <Line StartPoint="0,0" EndPoint="560,0" Stroke="{DynamicResource SystemControlForegroundBaseHighBrush}" StrokeThickness="3" />
+        </Canvas>
+        <Grid ColumnDefinitions="160,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8">
+          <TextBlock Text="Maximum moment" />
+          <TextBlock Grid.Column="1" Text="{Binding Moment}" FontWeight="SemiBold" />
+          <TextBlock Grid.Row="1" Text="Live deflection" />
+          <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Deflection}" FontWeight="SemiBold" />
+          <TextBlock Grid.Row="2" Text="Flexure check" />
+          <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Check}" FontWeight="SemiBold" TextWrapping="Wrap" />
+        </Grid>
+      </StackPanel>
+    </DockPanel>
+  </Grid>
+</Window>

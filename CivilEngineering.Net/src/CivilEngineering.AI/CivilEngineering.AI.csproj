@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>AI layer for CivilEngineering.Net: provider-agnostic LLM clients (OpenAI-compatible, Anthropic Claude, Azure OpenAI, Ollama, Gemini), tool calling, and retrieval-augmented generation over BIM and engineering documents.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CivilEngineering.Core\CivilEngineering.Core.csproj" />
+  </ItemGroup>
+</Project>

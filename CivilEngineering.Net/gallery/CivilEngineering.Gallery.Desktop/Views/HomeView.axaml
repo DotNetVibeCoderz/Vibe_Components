@@ -1,0 +1,102 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CivilEngineering.Gallery.Desktop.ViewModels"
+             xmlns:r="using:CivilEngineering.Gallery.Desktop.Rendering"
+             x:Class="CivilEngineering.Gallery.Desktop.Views.HomeView"
+             x:DataType="vm:HomeViewModel">
+  <ScrollViewer x:Name="Scroller" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="36,4,36,0" Spacing="0">
+      <!-- Hero: the thesis and the long section -->
+      <Border Background="{StaticResource Hero}" CornerRadius="12" ClipToBounds="True">
+        <StackPanel>
+          <Grid ColumnDefinitions="1.25*,*" ColumnSpacing="44" Margin="36,32,36,4">
+            <TextBlock Text="{Binding Ui.HeroTitle}" Foreground="White" FontSize="44" FontWeight="ExtraBold" LineHeight="48" LetterSpacing="-1" VerticalAlignment="Bottom" />
+            <StackPanel Grid.Column="1" VerticalAlignment="Bottom" Spacing="16">
+              <TextBlock Text="{Binding Ui.HeroText}" Foreground="#E7EBFF" FontSize="15.5" LineHeight="24.5" />
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <Button Classes="hero solid" Content="{Binding Ui.HeroStart}" Command="{Binding OpenIfc}" />
+                <Button Classes="hero" Content="{Binding Ui.HeroFlood}" Command="{Binding OpenFlood}" />
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+          <r:LongSection x:Name="Section" Margin="0,8,0,0" />
+        </StackPanel>
+      </Border>
+
+      <!-- Directory -->
+      <TextBlock Text="{Binding Ui.Directory}" Classes="h2" Margin="0,40,0,16" />
+      <ItemsControl ItemsSource="{Binding Domains}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><r:CardGrid MinCell="480" Gap="18" MaxColumns="2" /></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate DataType="vm:DomainCard">
+            <Border Classes="sheet" ClipToBounds="True">
+              <Grid ColumnDefinitions="0.42*,0.58*">
+                <Button Classes="ghost" Padding="0" CornerRadius="0" Command="{Binding Open}" Background="{DynamicResource Well}" VerticalAlignment="Stretch" HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+                  <Image Source="{Binding Picture}" Stretch="UniformToFill" MinHeight="250" />
+                </Button>
+                <StackPanel Grid.Column="1" Margin="20,18,20,18">
+                  <Button Classes="link" Command="{Binding Open}" Foreground="{DynamicResource Ink}">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <Border Width="11" Height="11" CornerRadius="2" Background="{Binding Mark}" VerticalAlignment="Center" Margin="0,-2,0,0" />
+                      <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="ExtraBold" Foreground="{DynamicResource Ink}" />
+                    </StackPanel>
+                  </Button>
+                  <TextBlock Text="{Binding Summary}" Classes="muted" FontSize="14.5" LineHeight="21" Margin="0,6,0,10" />
+                  <ItemsControl ItemsSource="{Binding Samples}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate DataType="vm:SampleLink">
+                        <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+                          <Button Classes="link" Command="{Binding Open}" Padding="0,6,0,4" HorizontalAlignment="Stretch">
+                            <TextBlock Text="{Binding Title}" FontSize="14.5" />
+                          </Button>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
+              </Grid>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <!-- Module stack -->
+      <TextBlock Text="{Binding Ui.ModulesTitle}" Classes="h2" Margin="0,44,0,6" />
+      <TextBlock Text="{Binding Ui.ModulesText}" Classes="lead" Margin="0,0,0,16" />
+      <Border Classes="sheet" Padding="6,4">
+        <ItemsControl ItemsSource="{Binding Layers}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="vm:ModuleLayer">
+              <Grid ColumnDefinitions="190,*" Margin="14,12,14,12">
+                <TextBlock Text="{Binding Label}" FontWeight="Bold" FontSize="14.5" Margin="0,8,0,0" />
+                <ItemsControl Grid.Column="1" ItemsSource="{Binding Modules}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><r:CardGrid MinCell="200" Gap="10" MaxColumns="5" /></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="vm:ModuleItem">
+                      <Border Background="{DynamicResource Paper}" CornerRadius="6" Padding="12,9,12,9" BorderBrush="{Binding Mark}" BorderThickness="3,0,0,0">
+                        <StackPanel Spacing="2">
+                          <TextBlock Text="{Binding Name}" FontWeight="Bold" FontSize="14" />
+                          <TextBlock Text="{Binding Summary}" FontSize="12.5" LineHeight="17" Foreground="{DynamicResource Ink2}" />
+                        </StackPanel>
+                      </Border>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Border>
+
+      <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,40,0,0" Padding="0,16,0,22">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding Ui.Credit}" Classes="muted small" />
+          <TextBlock Grid.Column="1" Text="CivilEngineering.Net" Classes="muted small" />
+        </Grid>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

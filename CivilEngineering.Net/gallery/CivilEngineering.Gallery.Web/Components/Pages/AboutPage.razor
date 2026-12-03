@@ -1,0 +1,42 @@
+@page "/about"
+@inherits LocalizedComponent
+<PageTitle>@T[Ui.About] | CivilEngineering.Net</PageTitle>
+<header class="page-head about-head">
+    <img src="img/logo.png" width="104" height="104" alt="" />
+    <div>
+        <h1 tabindex="-1">CivilEngineering.Net</h1>
+        <p class="lead">@T[Tagline]</p>
+        <p class="credit">@T[Ui.Credit]</p>
+    </div>
+</header>
+<div class="prose">@((MarkupString)Markdown.ToHtml(T[Text]))</div>
+
+@code {
+    private static readonly LocalizedText Tagline = new(FrameworkInfo.Tagline, "Framework lengkap Open BIM, GIS, analisis struktur, simulasi lingkungan, dan digital twin untuk .NET");
+
+    private static readonly LocalizedText Text = new("""
+        # What this gallery shows
+        Each sample is one C# class that calls the framework and returns numbers, charts, drawings and 3D models. The same classes run in this web gallery and in the desktop gallery. The Code tab reads the file that was compiled, so what you copy is what ran.
+
+        # Using the packages
+        Every package targets .NET 10 and works on Windows, Linux and macOS. Packages depend on the .NET base library only; optional native kernels written in Rust speed up large solves and fall back to managed code when they are missing.
+
+        # Before you build something real
+        Results follow the standards named on each sample (SNI, AISC, ACI, Eurocode, ISO). Example inputs, rainfall records, terrain and sensor data are synthetic. A licensed engineer must verify any calculation used in design or construction.
+
+        # Open-source components
+        The 3D viewer uses three.js (MIT). Text is set in Overpass and Overpass Mono (SIL Open Font License), a typeface drawn from the lettering of road signs.
+        """, """
+        # Isi galeri ini
+        Setiap contoh adalah satu kelas C# yang memanggil framework dan mengembalikan angka, grafik, gambar, dan model 3D. Kelas yang sama berjalan di galeri web ini dan di galeri desktop. Tab Kode membaca berkas yang dikompilasi, jadi yang Anda salin adalah yang dijalankan.
+
+        # Memakai paketnya
+        Setiap paket menargetkan .NET 10 dan berjalan di Windows, Linux, dan macOS. Paket hanya bergantung pada pustaka dasar .NET; kernel native opsional yang ditulis dengan Rust mempercepat perhitungan besar dan digantikan kode managed bila tidak tersedia.
+
+        # Sebelum dipakai pada proyek nyata
+        Hasil mengikuti standar yang disebut pada tiap contoh (SNI, AISC, ACI, Eurocode, ISO). Masukan contoh, data hujan, medan, dan sensor bersifat sintetis. Perhitungan untuk desain atau konstruksi wajib diverifikasi insinyur berlisensi.
+
+        # Komponen sumber terbuka
+        Penampil 3D memakai three.js (MIT). Teks memakai Overpass dan Overpass Mono (SIL Open Font License), huruf yang diturunkan dari rambu jalan.
+        """);
+}

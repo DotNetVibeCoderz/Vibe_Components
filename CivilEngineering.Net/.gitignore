@@ -1,0 +1,14 @@
+bin/
+obj/
+target/
+*.user
+*.suo
+.vs/
+.idea/
+TestResults/
+artifacts/
+*.nupkg
+*.snupkg
+node_modules/
+.claude/settings.local.json
+native/runtimes/

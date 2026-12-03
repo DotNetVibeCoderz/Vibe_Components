@@ -1,0 +1,70 @@
+@inherits LocalizedComponent
+@inject NavigationManager Nav
+
+<aside class="sidebar">
+    <div class="brand-row">
+        <a class="brand" href="">
+            <img src="img/logo.png" width="40" height="40" alt="" />
+            <span><strong>CivilEngineering<wbr />.Net</strong><small>@T[Ui.Gallery]</small></span>
+        </a>
+        <button class="icon-button close-button" aria-label="@T[Ui.CloseMenu]" @onclick="OnClose"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" /></svg></button>
+    </div>
+    <div class="search" role="search">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5" /><path d="M12.5 12.5L17 17" /></svg>
+        <input type="search" aria-label="@T[Ui.Search]" placeholder="@T[Ui.Search]" @bind="_query" @bind:event="oninput" />
+    </div>
+    <nav class="tree" aria-label="@T[Ui.Home]">
+        @{ bool searching = !string.IsNullOrWhiteSpace(_query); var found = SampleCatalog.Search(_query).ToHashSet(); }
+        @if (found.Count == 0) { <p class="empty">@T[Ui.NoMatch]</p> }
+        @foreach (var category in SampleCatalog.Categories)
+        {
+            var samples = SampleCatalog.In(category.Category).Where(found.Contains).ToList();
+            if (samples.Count == 0) continue;
+            bool open = searching || _open.Contains(category.Category);
+            <section @key="category.Slug">
+                <button class="tree-head" aria-expanded="@(open ? "true" : "false")" @onclick="() => Toggle(category.Category)">
+                    <i style="background:@category.Color"></i><span>@T[category.Title]</span><b>@samples.Count</b>
+                </button>
+                @if (open)
+                {
+                    <ul>
+                        @foreach (var s in samples)
+                        {
+                            <li @key="s.Id"><NavLink href="@($"sample/{s.Id}")" Match="NavLinkMatch.All" style="@($"--mark:{category.Color}")">@T[s.Title]</NavLink></li>
+                        }
+                    </ul>
+                }
+            </section>
+        }
+    </nav>
+</aside>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+    private string? _query;
+    private readonly HashSet<SampleCategory> _open = [];
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        Nav.LocationChanged += Moved;
+        OpenCurrent();
+    }
+
+    private void Moved(object? sender, LocationChangedEventArgs e) { OpenCurrent(); _ = InvokeAsync(StateHasChanged); }
+
+    private void OpenCurrent()
+    {
+        string[] path = Nav.ToBaseRelativePath(Nav.Uri).Split('?', '#')[0].Split('/');
+        if (path is ["sample", var id] && SampleCatalog.Find(id) is { } s) _open.Add(s.Category);
+        if (path is ["category", var slug] && SampleCatalog.FindCategory(slug) is { } c) _open.Add(c.Category);
+    }
+
+    private void Toggle(SampleCategory c) { if (!_open.Remove(c)) _open.Add(c); }
+
+    public override void Dispose()
+    {
+        Nav.LocationChanged -= Moved;
+        base.Dispose();
+    }
+}
