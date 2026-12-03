@@ -39,7 +39,7 @@
   -->
   <ItemGroup>
     <None Include="$(RepoRoot)native/runtimes/**/*" Link="runtimes/%(RecursiveDir)%(Filename)%(Extension)" Visible="false"
-          CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="runtimes/%(RecursiveDir)" />
+          CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="runtimes/" />
   </ItemGroup>
 
   <Target Name="CenetDetectCargo" Condition="'$(SkipRustBuild)' != 'true' and Exists('$(RustManifest)')">
