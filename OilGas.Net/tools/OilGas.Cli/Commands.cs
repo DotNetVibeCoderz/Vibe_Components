@@ -26,6 +26,7 @@ internal static partial class Commands
             Out.KV("Version", OilGasInfo.Version);
             Out.KV("Runtime", System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription);
             Out.KV("Native engine", NativeEngine.IsAvailable ? NativeEngine.Version : $"managed fallback ({NativeEngine.LoadError})");
+            Out.KV("GPU", NativeGpu.IsAvailable ? NativeGpu.AdapterName ?? "available" : "not available (Rust CPU / managed fallback)");
             Out.KV("Threads", NativeEngine.ThreadCount.ToString());
             Out.KV("Credit", OilGasInfo.CreditEn);
             Out.KV("Kredit", OilGasInfo.CreditId);

@@ -19,7 +19,7 @@ use crate::{slice, slice_mut, OG_ERR_ARG, OG_ERR_NULL};
 pub unsafe extern "C" fn og_poisson2d_sor(
     nx: usize, ny: usize, lambda: *const f64, rhs: *const f64, p: *mut f64, fixed: *const u8,
     omega: f64, tol: f64, max_iter: i32, residual_out: *mut f64,
-) -> i32 {
+) -> i32 { crate::guard(|| {
     let n = nx * ny;
     if nx < 2 || ny < 2 || !(0.0..2.0).contains(&omega) || max_iter <= 0 { return OG_ERR_ARG; }
     let (Some(lam), Some(q), Some(p)) = (slice(lambda, n), slice(rhs, n), slice_mut(p, n)) else { return OG_ERR_NULL };
@@ -68,6 +68,7 @@ pub unsafe extern "C" fn og_poisson2d_sor(
     }
     if !residual_out.is_null() { *residual_out = maxdiff; }
     it
+})
 }
 
 #[inline]

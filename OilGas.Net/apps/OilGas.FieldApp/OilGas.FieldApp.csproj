@@ -1,0 +1,47 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- OilGas.Net field app (.NET MAUI) for operators/engineers on a tablet or phone.
+       Made by Gravicode Studios, led by Kang Fadhil. -->
+  <PropertyGroup>
+    <!-- Directory.Build.props sets a global single TargetFramework; clear it so the MAUI multi-targeting applies. -->
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('windows'))">$(TargetFrameworks);net10.0-windows10.0.19041.0</TargetFrameworks>
+    <!-- CI / partial builds: -p:FieldAppTargets=net10.0-windows10.0.19041.0 (a TargetFrameworks global property would leak into referenced projects). -->
+    <TargetFrameworks Condition="'$(FieldAppTargets)' != ''">$(FieldAppTargets)</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>OilGas.FieldApp</RootNamespace>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- C# markup only; no XAML pages. -->
+    <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
+
+    <ApplicationTitle>OilGas Field</ApplicationTitle>
+    <ApplicationId>net.gravicode.oilgas.fieldapp</ApplicationId>
+    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
+    <ApplicationVersion>1</ApplicationVersion>
+
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">24.0</SupportedOSPlatformVersion>
+    <SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.19041.0</SupportedOSPlatformVersion>
+    <TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.19041.0</TargetPlatformMinVersion>
+    <!-- Unpackaged Windows build so `dotnet run -f net10.0-windows10.0.19041.0` works without MSIX. -->
+    <WindowsPackageType Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">None</WindowsPackageType>
+    <NoWarn>$(NoWarn);XC0022;XC0025</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" Color="#D3D7D5" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#D3D7D5" BaseSize="128,128" />
+    <MauiFont Include="Resources\Fonts\*.ttf" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- LiveField (DigitalTwin DemoOilfield) + every domain library used by the calculators. -->
+    <ProjectReference Include="..\OilGas.Gallery.Shared\OilGas.Gallery.Shared.csproj" />
+  </ItemGroup>
+</Project>

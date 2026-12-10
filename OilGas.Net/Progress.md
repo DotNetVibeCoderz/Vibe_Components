@@ -5,7 +5,30 @@ Development tracking. The roadmap is in [PLAN.md](PLAN.md).
 
 Legend: ✅ done · 🟡 partial / documented limitation · ⬜ planned
 
-## Release 1.0.0 — 2026-12-10
+## Release 2.0.0 — Phase 4: scale-out & autonomy
+
+| Item | Status | Notes |
+|---|---|---|
+| GPU kernels (wgpu) + `NativeGpu`, `SolveCsrGpu`, `KirchhoffTime2D` | ✅ | Kirchhoff ≈20× vs managed; PCG f32 GPU in f64 refinement; panic-safe FFI (`catch_unwind`) |
+| OilGas.Hpc (Schwarz DD, TCP cluster, distributed MC, ES-MDA) + `OilGas.Hpc.Worker` | ✅ | 3.6× on 4 workers; job reassignment when a worker dies |
+| OilGas.Simulation (fully implicit black-oil, IMPEC compositional, wellbore coupling) | ✅ / 🟡 | FI matches IMPES within 0.2 % with 300-day steps; oil–water only (dissolved gas planned) |
+| IMPES `BlackOilSimulator.SetWellControl` / `GetWellInflow` + `ImpesCoupledModel` | ✅ | Coupling now works with both simulators |
+| SCADA: OPC UA binary client/server, tag bridge; Sparkplug B protobuf edge node + host driver | ✅ / 🟡 | Security None / anonymous only |
+| MQTT subscribe/SUBACK race (flaky on CI) | ✅ | Fixed in `MqttDriver` and `MqttBroker` |
+| OilGas.Autonomy (safety envelope, action guard, RL DQN via RLNet, optimiser, LLM operations agent) | ✅ | RL +39.6 % oil, optimiser +38 %, zero envelope violations |
+| OilGas.Interop.Formats (Eclipse/OPM, DWSIM, OpenFOAM) | ✅ / 🟡 | DWSIM schema reconstructed; OPM/OpenFOAM outputs not yet run in the real tools |
+| OilGas.Integrations.* (GeoPandas, Cesium, IoTCom, Gdal, Science, HuggingFace) | ✅ | GDAL natives verified on Windows |
+| Field app (.NET MAUI) | ✅ / 🟡 | Windows verified; Android APK builds (not run on device) |
+| XR twin viewer (ThreeNet) | ✅ / 🟡 | Desktop verified; headset submission blocked on ThreeNet 0.12.3 |
+| OpenVDS / ZGY readers | ⬜ deferred | Vendor C++ SDKs, no C API |
+| Gallery: 7 new use cases (PL-040, PL-050, OF-040, OF-050, RS-300, RS-310, RS-320) | ✅ | 41 use cases total |
+| CLI: `deck run/convert`, `opcua serve/browse`, GPU in `info` | ✅ | |
+| CI: Rust `--features gpu` on 5 RIDs, MAUI Windows job | ✅ | |
+
+**Tests 2.0.0:** 415 .NET tests in 12 projects (Core 42, Fluids 55, Subsurface 48, Engineering 41, Facilities 40,
+Operations 67, Simulation 11, Hpc 17, Autonomy 19, Interop 18, Integrations 14, Gallery 43) + Rust 10 CPU / 13 with GPU.
+
+## Release 1.0.0 — 2026-12-10 (published to NuGet)
 
 ### Platform
 | Item | Status | Notes |
@@ -72,12 +95,11 @@ Legend: ✅ done · 🟡 partial / documented limitation · ⬜ planned
 | OilGas.Operations.Tests | 49 / 49 ✅ |
 | OilGas.Gallery.Tests | 36 / 36 ✅ |
 
-## Next up (see PLAN.md phase 4)
+## Next up (see PLAN.md phase 5)
 - ✅ Publish 1.0.0 to nuget.org (tag `oilgas-net-v1.0.0`)
-- ✅ Native binaries for win-x64, linux-x64, linux-arm64, osx-arm64, osx-x64 (CI matrix)
-- ⬜ GPU kernels, compositional simulator, OpenVDS/ZGY, full OPC UA stack
-- ⬜ MAUI field app and OpenXR / HoloLens twin viewer
-- ⬜ Integrations with GravicodeScience, HF.Net, GDAL.Net, GeoPandas.Net, Cesium.Net, IoTComNet, RLNet
+- ✅ Phase 4 complete except OpenVDS/ZGY (deferred) — release 2.0.0 (tag `oilgas-net-v2.0.0`)
+- ⬜ OPC UA security policies; three-phase FI with dissolved gas; CPR preconditioner
+- ⬜ Headset XR submission (pending ThreeNet); OpenVDS/ZGY adapters; validation against OPM Flow / OpenFOAM / DWSIM files
 
 ---
 *OilGas.Net — Made by Gravicode Studios, led by Kang Fadhil · Dibuat oleh Gravicode Studios dipimpin oleh Kang Fadhil.*

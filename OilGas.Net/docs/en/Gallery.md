@@ -33,6 +33,8 @@ Tags encode module and number (e.g. `PR-270` = Production use case 270).
 | | OF-010 | Historian compression (swinging door / deadband, Gorilla) |
 | | OF-020 | Reliability & RBI (Weibull, API 580/581) |
 | | OF-030 | Modbus TCP round trip (loopback server + client) |
+| | OF-040 | OPC UA binary server + client on the simulated field |
+| | OF-050 | Autonomous optimisation inside a safety envelope (baseline vs random vs optimiser) |
 | | AI-910 | Drilling ROP optimisation (random forest + PSO) |
 | | AI-920 | ESP failure prediction |
 | | AI-930 | ML production forecast with P10–P90 band |
@@ -53,6 +55,8 @@ Tags encode module and number (e.g. `PR-270` = Production use case 270).
 | | RS-210 | Probabilistic volumetrics (1P/2P/3P) |
 | | RS-220 | Waterflood simulation (IMPES + Rust PCG, 3D) |
 | | RS-230 / RS-240 | Buckley-Leverett & Welge · pressure build-up test |
+| | RS-300 | Eclipse / OPM deck round trip and run |
+| | RS-310 / RS-320 | Fully implicit vs IMPES · compositional CO₂ injection |
 | Exploration | EX-410 | SEG-Y & seismic processing |
 | | EX-420 | Attributes & horizon tracking |
 | | EX-430 | Synthetic seismogram |
@@ -60,6 +64,8 @@ Tags encode module and number (e.g. `PR-270` = Production use case 270).
 | Platform | PL-010 | Rust native engine benchmark |
 | | PL-020 | Oilfield units |
 | | PL-030 | CFD solvers (lid-driven cavity vs Ghia, Darcy streamlines) |
+| | PL-040 | GPU seismic migration (wgpu vs Rust CPU vs managed) |
+| | PL-050 | HPC domain decomposition (two-level Schwarz) |
 
 ## Adding a use case
 1. Create a class deriving from `Demo` in `apps/OilGas.Gallery.Shared/Demos`. Give it a tag, title, module, stratum,

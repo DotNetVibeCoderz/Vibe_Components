@@ -20,7 +20,12 @@
 | [Physics](modules/Physics.md) | [Geology](modules/Geology.md) | [Thermo](modules/Thermo.md) | [Process](modules/Process.md) | [AssetManagement](modules/AssetManagement.md) |
 | [Interop.Rust](modules/Interop.Rust.md) | [WellLog](modules/WellLog.md) | | [Refinery](modules/Refinery.md) | [AI](modules/AI.md) |
 | [Visualization](modules/Visualization.md) | [Reservoir](modules/Reservoir.md) | | [GIS](modules/GIS.md) | [DigitalTwin](modules/DigitalTwin.md) |
-| [CFD](modules/CFD.md) | | | | |
+| [CFD](modules/CFD.md) | | | | [Autonomy](modules/Autonomy.md) |
+
+| Simulation & HPC | Interop & ecosystem | Apps |
+|---|---|---|
+| [Simulation](modules/Simulation.md) (fully implicit, compositional, wellbore coupling) | [InteropFormats](modules/InteropFormats.md) (Eclipse/OPM, DWSIM, OpenFOAM) | [Field app (MAUI)](FieldApp.md) |
+| [Hpc](modules/Hpc.md) (Schwarz, cluster, ES-MDA) | [Integrations](modules/Integrations.md) (GeoPandas, Cesium, IoTCom, GDAL, Science, HF) | [XR twin viewer](XrViewer.md) |
 
 ---
 *OilGas.Net — Made by Gravicode Studios, led by Kang Fadhil.*

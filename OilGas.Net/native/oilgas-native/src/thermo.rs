@@ -52,12 +52,13 @@ fn select_root(roots: &[f64], b: f64, phase: i32) -> f64 {
 /// # Safety
 /// `a`, `b`, `z_out` must point to `n` valid f64 values.
 #[no_mangle]
-pub unsafe extern "C" fn og_eos_z_batch(a: *const f64, b: *const f64, n: usize, eos: i32, phase: i32, z_out: *mut f64) -> i32 {
+pub unsafe extern "C" fn og_eos_z_batch(a: *const f64, b: *const f64, n: usize, eos: i32, phase: i32, z_out: *mut f64) -> i32 { crate::guard(|| {
     let (Some(a), Some(b), Some(z)) = (slice(a, n), slice(b, n), slice_mut(z_out, n)) else { return OG_ERR_NULL };
     for i in 0..n {
         z[i] = if eos == 1 { srk_z(a[i], b[i], phase) } else { pr_z(a[i], b[i], phase) };
     }
     OG_OK
+})
 }
 
 /// Rachford-Rice objective: sum z_i (K_i - 1) / (1 + V (K_i - 1)).
@@ -104,13 +105,14 @@ pub fn rachford_rice(z: &[f64], k: &[f64]) -> Result<f64, i32> {
 /// # Safety
 /// `z`, `k` must point to `n` f64 values; `v_out` to one f64.
 #[no_mangle]
-pub unsafe extern "C" fn og_rachford_rice(z: *const f64, k: *const f64, n: usize, v_out: *mut f64) -> i32 {
+pub unsafe extern "C" fn og_rachford_rice(z: *const f64, k: *const f64, n: usize, v_out: *mut f64) -> i32 { crate::guard(|| {
     let (Some(z), Some(k)) = (slice(z, n), slice(k, n)) else { return OG_ERR_NULL };
     if v_out.is_null() { return OG_ERR_NULL; }
     match rachford_rice(z, k) {
         Ok(v) => { *v_out = v; OG_OK }
         Err(e) => e,
     }
+})
 }
 
 #[cfg(test)]

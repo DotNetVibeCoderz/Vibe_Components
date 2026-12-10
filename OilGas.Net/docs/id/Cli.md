@@ -22,6 +22,8 @@ oilgas --help
 | `field` | Menjalankan lapangan digital simulasi | `oilgas field --hours 3 --fault PipelineLeak` |
 | `copilot "<pertanyaan>"` | Bertanya ke copilot LLM | `oilgas copilot "Risiko ESP pada vibrasi 7 mm/s?"` |
 | `native bench` | Benchmark Rust vs managed | `oilgas native bench --size 160` |
+| `deck run` / `deck convert` | Menjalankan / menormalkan deck Eclipse/OPM | `oilgas deck run SPE1.DATA` |
+| `opcua serve` / `opcua browse` | Server OPC UA lapangan simulasi / browse server | `oilgas opcua browse opc.tcp://localhost:4840` |
 
 ---
 *OilGas.Net — Dibuat oleh Gravicode Studios dipimpin oleh Kang Fadhil.*

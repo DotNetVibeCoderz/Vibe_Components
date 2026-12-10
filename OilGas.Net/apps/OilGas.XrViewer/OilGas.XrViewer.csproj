@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- OilGas.Net XR twin viewer: a standalone ThreeNet app (OpenXR probe + StereoRig, desktop orbit fallback).
+       Made by Gravicode Studios, led by Kang Fadhil. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>OilGas.XrViewer</RootNamespace>
+    <AssemblyName>OilGas.XrViewer</AssemblyName>
+    <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
+    <Description>HoloLens / OpenXR digital-twin viewer for OilGas.Net scenes (ThreeNet).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="ThreeNet" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Gallery.Shared\OilGas.Gallery.Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Reuse the desktop Gallery's Scene3D -> ThreeNet mapping verbatim (it has no Avalonia dependency). -->
+    <Compile Include="..\OilGas.Gallery.Desktop\ThreeNetSceneBuilder.cs" Link="Shared\ThreeNetSceneBuilder.cs" />
+    <!-- HMI typefaces shared with OilGas.FieldApp (OFL). -->
+    <None Include="..\OilGas.FieldApp\Resources\Fonts\BarlowCondensed-SemiBold.ttf" Link="Fonts\BarlowCondensed-SemiBold.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\OilGas.FieldApp\Resources\Fonts\IBMPlexMono-Regular.ttf" Link="Fonts\IBMPlexMono-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\OilGas.FieldApp\Resources\Fonts\IBMPlexMono-SemiBold.ttf" Link="Fonts\IBMPlexMono-SemiBold.ttf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

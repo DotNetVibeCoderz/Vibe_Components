@@ -321,6 +321,55 @@ public sealed class BlackOilSimulator
 
     private double WellGradient(WellState w, int c) => w.Def.Type == SimWellType.WaterInjector ? _gw[c] : _go[c];
 
+    /// <summary>Names of the wells, in definition order.</summary>
+    public IReadOnlyList<string> WellNames => _wells.Select(w => w.Def.Name).ToArray();
+
+    private WellState FindWell(string name) =>
+        _wells.FirstOrDefault(w => string.Equals(w.Def.Name, name, StringComparison.OrdinalIgnoreCase))
+        ?? throw new KeyNotFoundException($"Well '{name}' is not defined in this simulator.");
+
+    /// <summary>
+    /// Change a well's control between time steps: <see cref="SimWellControl.Rate"/> with a surface rate target (STB/d)
+    /// or <see cref="SimWellControl.Bhp"/> with a bottom-hole pressure (psia). Used for wellbore/network coupling.
+    /// </summary>
+    public void SetWellControl(string wellName, SimWellControl control, double target)
+    {
+        var w = FindWell(wellName);
+        w.Def = control == SimWellControl.Rate
+            ? w.Def with { Control = SimWellControl.Rate, TargetRateStbPerDay = target }
+            : w.Def with { Control = SimWellControl.Bhp, BhpPsi = target };
+        w.Control = control;
+        if (control == SimWellControl.Bhp) w.Bhp = target;
+    }
+
+    /// <summary>
+    /// Linearized inflow of a well at the current state (surface units): q_liquid ≈ PI·(p̄ − p_wf).
+    /// PI sums Peaceman index × phase mobility / FVF over the completions; p̄ is the mobility-weighted block pressure
+    /// referred to the well's reference depth.
+    /// </summary>
+    public WellInflow GetWellInflow(string wellName)
+    {
+        var w = FindWell(wellName);
+        double pi = 0, piW = 0, lt = 0, ltp = 0;
+        for (int m = 0; m < w.Cells.Length; m++)
+        {
+            int c = w.Cells[m];
+            double p = _p[c], s = _sw[c];
+            double bo = _pvt.OilFvf(p), bw = _pvt.WaterFvf(p);
+            double lw = _kr.Krw(s) / _pvt.MuW, lo = _kr.Kro(s) / _pvt.OilViscosity(p);
+            double grad = w.Def.Type == SimWellType.WaterInjector ? _pvt.WaterDensitySc / bw / 144.0 : _pvt.OilDensitySc / bo / 144.0;
+            double hyd = grad * (_g.Depth[c] - w.RefDepth);
+            double mobTotal = w.Wi[m] * (lw + lo);
+            lt += mobTotal;
+            ltp += mobTotal * (p - hyd);
+            if (w.Def.Type == SimWellType.WaterInjector) { pi += w.Wi[m] * (lw + lo) / bw; piW += w.Wi[m] * (lw + lo) / bw; }
+            else { pi += w.Wi[m] * (lw / bw + lo / bo); piW += w.Wi[m] * lw / bw; }
+        }
+        double pbar = lt > 0 ? ltp / lt : _p[w.Cells[0]];
+        return new WellInflow(w.Def.Name, pi, pbar, pi > 0 ? piW / pi : 0, w.Bhp, w.OilRate,
+            w.Def.Type == SimWellType.WaterInjector ? w.InjRate : w.WaterRate, w.Control);
+    }
+
     private void AllocateRate(WellState w)
     {
         double sum = 0;

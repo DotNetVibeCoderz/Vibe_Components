@@ -6,7 +6,7 @@
 
 <p align="center">Made by <b>Gravicode Studios</b>, led by <b>Kang Fadhil</b> · <i>Dibuat oleh Gravicode Studios dipimpin oleh Kang Fadhil</i></p>
 
-<p align="center">24 libraries · Rust native engine · 34 live Gallery use cases (Blazor + Avalonia) · CLI · project templates · 303 tests</p>
+<p align="center">34 libraries · Rust native engine with GPU kernels · 41 live Gallery use cases (Blazor + Avalonia) · MAUI field app · XR twin viewer · CLI · templates · 415 tests</p>
 
 ---
 
@@ -49,11 +49,16 @@ pemeliharaan, AI dan digital twin. Komputasi berat berjalan di mesin Rust dengan
 | | [`OilGas.GIS`](docs/en/modules/GIS.md) | Geodesy, UTM (Indonesian zones), datums, GeoJSON/KML, spatial index, pipeline chainage, web tiles |
 | **Downstream** | [`OilGas.Process`](docs/en/modules/Process.md) | Sequential-modular flowsheets with recycle, unit operations, column shortcut, equipment sizing |
 | | [`OilGas.Refinery`](docs/en/modules/Refinery.md) | Crude assays, ADU/VDU/FCC/HCK/reformer/coker, blending, specs, LP crude-slate optimisation |
-| **Digital oilfield** | [`OilGas.SCADA`](docs/en/modules/SCADA.md) | Tags, ISA-18.2 alarms, scanner, Modbus TCP/RTU, MQTT + Sparkplug, DNP3 codec, OPC UA abstraction, field simulator |
+| **Digital oilfield** | [`OilGas.SCADA`](docs/en/modules/SCADA.md) | Tags, ISA-18.2 alarms, scanner, Modbus TCP/RTU, MQTT, **Sparkplug B protobuf**, DNP3 codec, **OPC UA binary client + server**, field simulator |
 | | [`OilGas.Historian`](docs/en/modules/Historian.md) | Swinging-door/deadband compression, Gorilla file storage, aggregates, LTTB, calculated tags |
 | | [`OilGas.AssetManagement`](docs/en/modules/AssetManagement.md) | ISO 14224 registry, work orders, PM, spares (EOQ), RBI, corrosion life, Weibull, KPIs |
 | | [`OilGas.AI`](docs/en/modules/AI.md) | Pure C# ML, forecasting, failure prediction, ROP optimisation, virtual flow meter, **LLM copilot with tools** |
 | | [`OilGas.DigitalTwin`](docs/en/modules/DigitalTwin.md) | Twin graph, live engine, KPIs, anomaly → work order, facility/pipeline/refinery twins, demo oilfield |
+| | [`OilGas.Autonomy`](docs/en/modules/Autonomy.md) | Safety envelope + action guard, RL (RLNet DQN) and optimiser policies driving chokes/ESPs on the twin, LLM operations agent (Advisory / Supervised / Autonomous) |
+| **Simulation & HPC** | [`OilGas.Simulation`](docs/en/modules/Simulation.md) | Fully implicit black-oil (Newton, BiCGSTAB + ILU0), IMPEC compositional (Peng-Robinson flash per cell), wellbore–reservoir coupling with tubing VLP |
+| | [`OilGas.Hpc`](docs/en/modules/Hpc.md) | Two-level Schwarz domain decomposition, TCP coordinator/worker cluster with job reassignment, distributed Monte Carlo, ES-MDA history matching |
+| **Interop** | [`OilGas.Interop.Formats`](docs/en/modules/InteropFormats.md) | Eclipse/OPM Flow decks (read, write, run), DWSIM flowsheet XML, OpenFOAM case export |
+| | [`OilGas.Integrations.*`](docs/en/modules/Integrations.md) | Bridges to the DotNetVibeCoderz ecosystem: GeoPandas.Net, Cesium.Net, IoTCom.Net, GDAL.Net, GravicodeScience, HF.Net |
 
 ## Quick start / Mulai cepat
 
@@ -102,6 +107,22 @@ dotnet run --project apps/OilGas.Gallery.Desktop
 | ![Well planning](docs/images/gallery-web-well-planning.png) **Well planning**: trajectory, anti-collision, 3D | ![Refinery](docs/images/gallery-web-refinery.png) **Refinery**: unit chain, pools, LP crude slate |
 | ![Gas pipeline](docs/images/gallery-web-gas-pipeline.png) **Gas pipeline**: P/T profile, 3D pressure tube | ![ROP optimisation](docs/images/gallery-web-rop.png) **AI**: random-forest ROP map + PSO optimum |
 | ![Desktop Gallery — waterflood in ThreeNet](docs/images/gallery-desktop-waterflood.png) **Desktop (Avalonia + ThreeNet)** | ![Desktop live field](docs/images/gallery-desktop-live.png) **Desktop live field** |
+| ![GPU migration](docs/images/gallery-web-gpu.png) **GPU (wgpu) Kirchhoff migration**: ≈20× faster than managed .NET | ![Fully implicit vs IMPES](docs/images/gallery-web-fully-implicit.png) **Fully implicit vs IMPES**: same answer, 300-day steps |
+| ![Compositional](docs/images/gallery-web-compositional.png) **Compositional CO₂ injection**: Peng-Robinson flash per cell | ![Autonomy](docs/images/gallery-web-autonomy.png) **Autonomous optimisation** inside a safety envelope |
+| ![OPC UA](docs/images/gallery-web-opcua.png) **OPC UA** binary server + client on the simulated field | ![HPC](docs/images/gallery-web-hpc.png) **HPC**: two-level Schwarz domain decomposition |
+
+### Field app (.NET MAUI) and XR twin viewer
+
+| | | |
+|---|---|---|
+| ![Field app — field status](docs/images/fieldapp-home-tablet.png) | ![Field app — operator rounds](docs/images/fieldapp-rounds.png) | ![XR viewer — facility twin](docs/images/xr-viewer-field.png) |
+
+- **`apps/OilGas.FieldApp`** is a .NET MAUI tablet/phone app for operators: live field status and alarm acknowledgement,
+  operator rounds with limits that raise work orders, offline engineering calculators and well trends.
+  It runs on Windows (verified) and Android (builds an APK). See [docs/en/FieldApp.md](docs/en/FieldApp.md).
+- **`apps/OilGas.XrViewer`** is a ThreeNet twin viewer with a live KPI/alarm HUD and four scenes. It has a desktop
+  mode (verified) and a stereo rig that detects OpenXR runtimes. ThreeNet 0.12.3 cannot yet submit frames to a
+  headset, so on a headset the viewer shows the stereo pair as a window mirror. See [docs/en/XrViewer.md](docs/en/XrViewer.md).
 
 The **engineering copilot** (`/copilot`) connects to any OpenAI-compatible endpoint, including Azure OpenAI.
 It calls OilGas.Net models as tools: ESP failure risk, ROP optimisation, permeability from logs and Arps forecasts.
@@ -127,6 +148,10 @@ oilgas refinery --crude Minas --rate 80000
 oilgas field --hours 2 --fault EspDegradation
 oilgas copilot "Optimise WOB and RPM at 8,500 ft, UCS 18 ksi, 10.5 ppg, 550 gpm"
 oilgas native bench --size 128
+oilgas deck run SPE1.DATA                     # Eclipse/OPM deck → OilGas.Net simulator
+oilgas opcua serve --port 4840                # simulated field as an OPC UA server
+oilgas opcua browse opc.tcp://localhost:4840 --node "ns=2;s=Tags"
+OilGas.Hpc.Worker --coordinator host:5300     # join an OilGas.Hpc cluster
 ```
 
 ## Templates
@@ -151,26 +176,40 @@ Rachford-Rice), **Seismic** (IBM↔IEEE floats, convolution, multi-threaded AGC)
 `oilgas native bench` measures roughly 6–7× faster Poisson solves than the managed fallback, and the reservoir
 simulator in the Gallery uses the Rust PCG for its pressure equation.
 
+**GPU kernels** (Cargo feature `gpu`, wgpu on DX12, Vulkan or Metal) add Kirchhoff migration and a Jacobi-PCG on CSR.
+The PCG runs in f32 on the GPU inside an f64 refinement loop, so it still reaches 1e-10 residuals.
+`NativeGpu.IsAvailable` reports the adapter. Calls fall back to the Rust CPU kernel and then to managed .NET.
+
+| Workload (i7-8650U, Intel UHD 620) | Managed .NET | Rust CPU | Rust GPU |
+|---|---|---|---|
+| Kirchhoff, 240 traces × 1000 samples | ≈ 500 ms | ≈ 280 ms | ≈ 19 ms |
+| CSR PCG, 99,856 cells, tol 1e-8 | ≈ 6.5 s | ≈ 2.8 s | ≈ 1.9 s |
+
 ## Build & test
 
 Requirements: .NET SDK 10 and, optionally, Rust stable (without it, the managed fallbacks are used).
 
 ```bash
-cd native/oilgas-native && cargo test --release && cd ../..     # 7 Rust tests
+cd native/oilgas-native && cargo test --release --features gpu && cd ../..   # Rust kernels (GPU tests skip without an adapter)
 dotnet build OilGas.Net.slnx
-dotnet test  OilGas.Net.slnx                                     # 303 .NET tests in 7 projects
+dotnet test  OilGas.Net.slnx                                     # 415 .NET tests in 12 projects
 dotnet test tests/OilGas.Fluids.Tests --filter "FullyQualifiedName~Thermo"   # a subset
 ```
 
 | Test project | Covers | Tests |
 |---|---|---|
-| `OilGas.Core.Tests` | Core, Math, Rust interop parity | 34 |
+| `OilGas.Core.Tests` | Core, Math, Rust interop + GPU parity | 42 |
 | `OilGas.Fluids.Tests` | Physics, Thermo, Production, FlowAssurance | 55 |
 | `OilGas.Subsurface.Tests` | WellLog, Exploration, Seismic, Geology | 48 |
 | `OilGas.Engineering.Tests` | Drilling, Reservoir, GIS | 41 |
 | `OilGas.Facilities.Tests` | Process, Refinery, Pipeline, CFD | 40 |
-| `OilGas.Operations.Tests` | SCADA, Historian, AssetManagement, AI, DigitalTwin | 49 |
-| `OilGas.Gallery.Tests` | Every Gallery use case + live field (smoke + sanity) | 36 |
+| `OilGas.Operations.Tests` | SCADA (incl. OPC UA, Sparkplug B), Historian, AssetManagement, AI, DigitalTwin | 67 |
+| `OilGas.Simulation.Tests` | Fully implicit, compositional, wellbore coupling (FI + IMPES) | 11 |
+| `OilGas.Hpc.Tests` | Schwarz, cluster (incl. worker failure), distributed MC, ES-MDA | 17 |
+| `OilGas.Autonomy.Tests` | Safety envelope, RL env, controller, LLM operations agent | 19 |
+| `OilGas.Interop.Tests` | Eclipse decks, DWSIM, OpenFOAM | 18 |
+| `OilGas.Integrations.Tests` | GeoPandas, Cesium, IoTCom, GDAL, Science, HuggingFace | 14 |
+| `OilGas.Gallery.Tests` | Every Gallery use case + live field (smoke + sanity) | 43 |
 
 Releases: pushing a tag `oilgas-net-vX.Y.Z` in the Vibe_Components monorepo builds the Rust engine for five runtimes and publishes every package to NuGet (`.github/workflows/oilgas-net.yml`). Locally, `./build/publish-nuget.ps1` builds the Rust engine and packs all libraries, the CLI tool and the templates
 into `./artifacts`. With `-Push -ApiKeyFile <path>` it publishes them; the API key is read at run time and never

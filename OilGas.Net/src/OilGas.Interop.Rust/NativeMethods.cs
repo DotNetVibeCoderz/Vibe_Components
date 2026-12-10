@@ -30,6 +30,25 @@ internal static unsafe partial class NativeMethods
     [LibraryImport(Lib)] public static partial int og_buckley_leverett_1d(double* sw, nuint n, double* parameters, double courant, int steps);
 
     [LibraryImport(Lib)]
+    public static partial int og_kirchhoff2d(float* section, float* image, nuint ntraces, nuint ns, double dxM, double dtMs,
+        double* vrms, double velocityMps, int apertureTraces);
+
+    // GPU kernels (exist in every build; return OG_ERR_GPU_UNAVAILABLE = -10 without the `gpu` feature or an adapter).
+    public const int ErrGpuUnavailable = -10;
+    public const int ErrGpu = -11;
+
+    [LibraryImport(Lib)] public static partial int og_gpu_available();
+    [LibraryImport(Lib)] public static partial int og_gpu_adapter_name(byte* buf, nuint len);
+
+    [LibraryImport(Lib)]
+    public static partial int og_gpu_csr_pcg(nuint n, int* rowPtr, int* colIdx, double* values, nuint nnz, double* b, double* x,
+        double tol, int maxIter, double* residualOut);
+
+    [LibraryImport(Lib)]
+    public static partial int og_gpu_kirchhoff2d(float* section, float* image, nuint ntraces, nuint ns, double dxM, double dtMs,
+        double* vrms, double velocityMps, int apertureTraces);
+
+    [LibraryImport(Lib)]
     public static partial int og_nelder_mead(delegate* unmanaged[Cdecl]<double*, nuint, void*, double> f, void* user, double* x, nuint n,
         double step, double tol, int maxIter, double* fOut);
 }

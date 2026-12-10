@@ -77,7 +77,7 @@ public static unsafe class NativeThermo
 }
 
 /// <summary>OilGas.Native.Seismic kernels: IBM float conversion, convolution and AGC.</summary>
-public static unsafe class NativeSeismic
+public static unsafe partial class NativeSeismic
 {
     /// <summary>Decode big-endian IBM floats (SEG-Y format 1).</summary>
     public static void IbmToIeee(ReadOnlySpan<byte> source, Span<float> destination)
@@ -175,7 +175,27 @@ public static unsafe class NativeSeismic
 }
 
 /// <summary>Result of an iterative solver.</summary>
-public readonly record struct SolverStats(int Iterations, double Residual, bool Native);
+/// <param name="Iterations">Iterations used.</param>
+/// <param name="Residual">Final residual measure of the solver (relative residual for PCG).</param>
+/// <param name="Native">True when the Rust engine (CPU or GPU) ran the solve.</param>
+public readonly record struct SolverStats(int Iterations, double Residual, bool Native)
+{
+    private readonly string? _backend;
+
+    /// <summary>Backend that ran the solve: <see cref="BackendManaged"/>, <see cref="BackendRustCpu"/> or <see cref="BackendRustGpu"/>.</summary>
+    public string Backend
+    {
+        get => _backend ?? (Native ? BackendRustCpu : BackendManaged);
+        init => _backend = value;
+    }
+
+    /// <summary>Managed (.NET) implementation.</summary>
+    public const string BackendManaged = "managed";
+    /// <summary>Rust engine on the CPU.</summary>
+    public const string BackendRustCpu = "rust-cpu";
+    /// <summary>Rust engine on the GPU (wgpu).</summary>
+    public const string BackendRustGpu = "rust-gpu";
+}
 
 /// <summary>OilGas.Native.CFD: red-black SOR for div(λ∇p) = −q on a 2D cell-centred grid.</summary>
 public static unsafe class NativeCfd
@@ -245,7 +265,7 @@ public static unsafe class NativeCfd
 }
 
 /// <summary>OilGas.Native.Reservoir: Jacobi-PCG on CSR matrices and 1D Buckley-Leverett transport.</summary>
-public static unsafe class NativeReservoir
+public static unsafe partial class NativeReservoir
 {
     /// <summary>Solve SPD system A x = b given in CSR format.</summary>
     public static SolverStats SolveCsr(ReadOnlySpan<int> rowPtr, ReadOnlySpan<int> colIdx, ReadOnlySpan<double> values,
@@ -278,6 +298,37 @@ public static unsafe class NativeReservoir
         double rn = 0, bn = 0;
         for (int i = 0; i < n; i++) { rn += (b[i] - r[i]) * (b[i] - r[i]); bn += b[i] * b[i]; }
         return new SolverStats(iters, Math.Sqrt(rn / Math.Max(bn, 1e-300)), false);
+    }
+
+    /// <summary>
+    /// Solve SPD system A x = b (CSR) with Jacobi-PCG on the GPU: f32 CG iterations on the device inside an f64
+    /// iterative-refinement loop, so <see cref="SolverStats.Residual"/> is the true f64 relative residual
+    /// ‖b − A·x‖₂/‖b‖₂ and f64-level tolerances are reachable. <paramref name="x"/> is the initial guess.
+    /// Falls back to <see cref="SolveCsr"/> (Rust CPU, then managed) when no GPU is available or the GPU fails;
+    /// <see cref="SolverStats.Backend"/> tells which backend ran.
+    /// </summary>
+    /// <param name="rowPtr">CSR row pointers (n + 1).</param>
+    /// <param name="colIdx">CSR column indices (nnz).</param>
+    /// <param name="values">CSR values (nnz); the matrix must be SPD with a positive diagonal.</param>
+    /// <param name="b">Right-hand side (n).</param>
+    /// <param name="x">Initial guess in, solution out (n).</param>
+    /// <param name="tol">Relative residual tolerance.</param>
+    /// <param name="maxIter">Maximum CG iterations (GPU iterations summed over refinement steps).</param>
+    public static SolverStats SolveCsrGpu(ReadOnlySpan<int> rowPtr, ReadOnlySpan<int> colIdx, ReadOnlySpan<double> values,
+        ReadOnlySpan<double> b, Span<double> x, double tol = 1e-10, int maxIter = 10_000)
+    {
+        int n = b.Length;
+        if (NativeGpu.IsAvailable && n > 0 && rowPtr.Length == n + 1 && x.Length >= n)
+        {
+            double res; int it;
+            var x0 = x.ToArray(); // keep the initial guess in case the GPU fails half-way
+            fixed (int* rp = rowPtr, ci = colIdx) fixed (double* va = values, pb = b, px = x)
+                it = NativeMethods.og_gpu_csr_pcg((nuint)n, rp, ci, va, (nuint)values.Length, pb, px, tol, maxIter, &res);
+            if (it >= 0) return new SolverStats(it, res, true) { Backend = SolverStats.BackendRustGpu };
+            // GPU unavailable/failed, or input the GPU path rejects (e.g. a non-positive diagonal): let the CPU path decide.
+            x0.CopyTo(x);
+        }
+        return SolveCsr(rowPtr, colIdx, values, b, x, tol, maxIter);
     }
 
     /// <summary>

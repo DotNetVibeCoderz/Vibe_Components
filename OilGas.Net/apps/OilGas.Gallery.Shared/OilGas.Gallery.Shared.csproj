@@ -27,5 +27,9 @@
     <ProjectReference Include="..\..\src\OilGas.AssetManagement\OilGas.AssetManagement.csproj" />
     <ProjectReference Include="..\..\src\OilGas.AI\OilGas.AI.csproj" />
     <ProjectReference Include="..\..\src\OilGas.DigitalTwin\OilGas.DigitalTwin.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Autonomy\OilGas.Autonomy.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Hpc\OilGas.Hpc.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Interop.Formats\OilGas.Interop.Formats.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Simulation\OilGas.Simulation.csproj" />
   </ItemGroup>
 </Project>

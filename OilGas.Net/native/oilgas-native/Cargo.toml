@@ -3,18 +3,29 @@ name = "oilgas-native"
 version = "1.0.0"
 edition = "2021"
 authors = ["Gravicode Studios (Kang Fadhil)"]
-description = "OilGas.Net native performance engine (Thermo, Seismic, Reservoir, CFD, Optimizer) exposed over a C ABI for .NET P/Invoke."
+description = "OilGas.Net native performance engine (Thermo, Seismic, Reservoir, CFD, Optimizer, optional wgpu GPU kernels) exposed over a C ABI for .NET P/Invoke."
 license = "MIT"
 
 [lib]
 name = "oilgas_native"
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# The CPU kernels are std-only. `gpu` adds wgpu compute shaders (DX12, Metal, Vulkan). Without the
+# feature the GPU entry points still exist and return OG_ERR_GPU_UNAVAILABLE.
+default = []
+gpu = ["dep:wgpu", "dep:pollster", "dep:bytemuck"]
+
 [dependencies]
+wgpu = { version = "30", optional = true, default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "metal", "vulkan"] }
+pollster = { version = "1", optional = true }
+bytemuck = { version = "1", optional = true }
 
 [profile.release]
 opt-level = 3
 lto = "fat"
 codegen-units = 1
-panic = "abort"
+# Unwinding is required so that catch_unwind (crate::guard) turns panics into OG_ERR_PANIC at the
+# FFI boundary instead of aborting the host process.
+panic = "unwind"
 strip = true

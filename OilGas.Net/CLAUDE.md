@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is
-OilGas.Net: an open-source .NET 10 + Rust library ecosystem for the oil & gas value chain (24 libraries under `src/`),
+OilGas.Net: an open-source .NET 10 + Rust library ecosystem for the oil & gas value chain (34 libraries under `src/`),
 a Rust native engine (`native/oilgas-native`), a Gallery in Blazor and Avalonia, a CLI (`oilgas`), `dotnet new`
 templates, and bilingual docs (EN + ID). The original brief (Indonesian) is `OilGas.Net.txt`, the target design is
 `solution-design.md`, the roadmap is `PLAN.md`, and status is `Progress.md`. Keep `Progress.md` updated when work lands.
@@ -11,14 +11,14 @@ templates, and bilingual docs (EN + ID). The original brief (Indonesian) is `Oil
 ## Commands
 ```bash
 dotnet build OilGas.Net.slnx                       # also runs `cargo build --release` via OilGas.Interop.Rust (skip: -p:OilGasBuildNative=false)
-dotnet test OilGas.Net.slnx                        # 7 test projects
+dotnet test OilGas.Net.slnx                        # 12 test projects
 dotnet test tests/OilGas.Fluids.Tests --filter "FullyQualifiedName~Thermo"     # single class / subset
 dotnet test tests/OilGas.Gallery.Tests             # runs EVERY Gallery use case with defaults (smoke + sanity)
 cd native/oilgas-native && cargo test --release    # Rust kernel tests
 dotnet run --project apps/OilGas.Gallery.Web       # needs ASPNETCORE_ENVIRONMENT=Development when run with --no-launch-profile (static web assets)
 dotnet run --project apps/OilGas.Gallery.Desktop -- --demo RS-220 [--screenshot out.png]
 dotnet run --project tools/OilGas.Cli -- nodal --pr 3500
-./build/publish-nuget.ps1                          # pack 26 packages to ./artifacts (-Push -ApiKeyFile <path> to publish)
+./build/publish-nuget.ps1                          # pack 36 packages to ./artifacts (-Push -ApiKeyFile <path> to publish)
 ./build/screenshot.ps1 -Url http://localhost:5199/demo/rs-220 -Out docs/images/x.png   # real-time CDP screenshot
 ```
 The SDK is pinned in `global.json` (10.0.401, rollForward latestFeature). Package versions are centrally managed in
@@ -30,6 +30,8 @@ The SDK is pinned in `global.json` (10.0.401, rollForward latestFeature). Packag
   - Production / FlowAssurance → Thermo, Physics
   - Seismic → Exploration
   - DigitalTwin → SCADA, Historian, AssetManagement, AI
+  - Autonomy → DigitalTwin (+ RLNet); Simulation → Reservoir, Thermo, Production; Hpc → Reservoir; Interop.Formats → Reservoir, Process, CFD
+  - Integrations.* each wrap one DotNetVibeCoderz package (GeoPandas.Net, Cesium.Net, IoTCom.Net, GDAL.Net, GravicodeScience, HF.Net)
 - **Native code stays out of domain libraries.** Libraries never reference `OilGas.Interop.Rust`; the Rust engine plugs in through seams:
   - `IPressureSolver` (Reservoir.Simulation)
   - `ICfdKernel` (CFD)
@@ -78,3 +80,17 @@ This folder lives in the `DotNetVibeCoderz/Vibe_Components` monorepo. CI/CD is `
 - it builds, tests and packs everything.
 
 To release, bump the version, then push a tag `oilgas-net-vX.Y.Z`; the workflow publishes to NuGet with the `NUGET_API_KEY` repository secret. The original brief `OilGas.Net.txt` is excluded through `.git/info/exclude`.
+
+## Phase 4 notes
+- **GPU:** the Rust `gpu` feature (wgpu) is enabled by the `OilGas.Interop.Rust` build (it falls back to CPU-only if that fails).
+  - A cold build takes 4–5 min.
+  - Runtime fallback order is GPU → Rust CPU → managed. `OILGAS_DISABLE_GPU=1` forces the CPU path.
+  - The first GPU call per process creates the device and compiles shaders (≈1–2 s). Warm up before timing (see `GpuMigrationDemo`).
+- **`apps/OilGas.FieldApp` (MAUI) is not in the .slnx.** It needs MAUI workloads. Build it with
+  `dotnet build apps/OilGas.FieldApp/OilGas.FieldApp.csproj -p:FieldAppTargets=net10.0-windows10.0.19041.0`.
+  Never pass `-p:TargetFrameworks=...`: it leaks into the referenced projects and breaks their restore.
+  Android also needs `-p:AndroidSdkDirectory=...`. CI builds it in a separate `field-app` job.
+- **`apps/OilGas.XrViewer`** compiles `apps/OilGas.Gallery.Desktop/ThreeNetSceneBuilder.cs` directly; keep that file self-contained.
+- **Coupling:** `BlackOilSimulator.SetWellControl` / `GetWellInflow` exist for coupling, and `OilGas.Simulation.ImpesCoupledModel` adapts it to `ICoupledReservoirModel`.
+- **Autonomy safety:** every write goes through `ActionGuard` + `SafetyEnvelope`, and the default is to reject. Never bypass it in new controllers.
+- **Validation status** (see `PLAN.md`): OPC UA is security None; DWSIM import is unvalidated against real files; OpenVDS/ZGY are deferred.

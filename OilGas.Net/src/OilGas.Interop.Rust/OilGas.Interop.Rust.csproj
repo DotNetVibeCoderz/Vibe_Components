@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>OilGas.Interop.Rust</RootNamespace>
-    <Description>OilGas.Net native performance engine bridge: P/Invoke (LibraryImport, NativeAOT-ready) bindings to the Rust oilgas_native library (EOS, flash, SEG-Y IBM float, AGC, Poisson SOR, sparse PCG, Nelder-Mead) with transparent managed fallbacks.</Description>
+    <Description>OilGas.Net native performance engine bridge: P/Invoke (LibraryImport, NativeAOT-ready) bindings to the Rust oilgas_native library (EOS, flash, SEG-Y IBM float, AGC, Kirchhoff time migration, Poisson SOR, sparse PCG, Nelder-Mead) plus optional wgpu GPU kernels (GPU PCG, GPU Kirchhoff), with transparent CPU and managed fallbacks.</Description>
     <NativeCrateDir>$(MSBuildThisFileDirectory)..\..\native\oilgas-native\</NativeCrateDir>
     <!-- CI places prebuilt kernels for every runtime here: native/runtimes/<rid>/native/<file> -->
     <PrebuiltRuntimesDir>$(MSBuildThisFileDirectory)..\..\native\runtimes\</PrebuiltRuntimesDir>
@@ -32,7 +32,12 @@
 
   <!-- Local builds: build the Rust crate when cargo is available. Failures are non-fatal: the managed fallback is always present. -->
   <Target Name="BuildRustNative" BeforeTargets="BeforeBuild" Condition="'$(OilGasBuildNative)' == 'true'">
-    <Exec Command="cargo build --release --quiet" WorkingDirectory="$(NativeCrateDir)" ContinueOnError="true" StandardOutputImportance="low">
+    <!-- Build with the wgpu GPU kernels; if that fails (e.g. offline without the wgpu crates), retry CPU-only. -->
+    <Exec Command="cargo build --release --quiet --features gpu" WorkingDirectory="$(NativeCrateDir)" ContinueOnError="true" StandardOutputImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="CargoExitCode" />
+    </Exec>
+    <Message Importance="high" Text="oilgas_native: GPU build failed (exit $(CargoExitCode)); retrying without the 'gpu' feature." Condition="'$(CargoExitCode)' != '0'" />
+    <Exec Command="cargo build --release --quiet" WorkingDirectory="$(NativeCrateDir)" ContinueOnError="true" StandardOutputImportance="low" Condition="'$(CargoExitCode)' != '0'">
       <Output TaskParameter="ExitCode" PropertyName="CargoExitCode" />
     </Exec>
     <Message Importance="high" Text="oilgas_native: cargo not available or build failed (exit $(CargoExitCode)); managed fallbacks will be used." Condition="'$(CargoExitCode)' != '0'" />

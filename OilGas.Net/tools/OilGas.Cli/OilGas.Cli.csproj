@@ -28,5 +28,6 @@
     <ProjectReference Include="..\..\src\OilGas.Refinery\OilGas.Refinery.csproj" />
     <ProjectReference Include="..\..\src\OilGas.DigitalTwin\OilGas.DigitalTwin.csproj" />
     <ProjectReference Include="..\..\src\OilGas.AI\OilGas.AI.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Interop.Formats\OilGas.Interop.Formats.csproj" />
   </ItemGroup>
 </Project>

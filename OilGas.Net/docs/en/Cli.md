@@ -24,6 +24,8 @@ oilgas --help
 | `field` | Run the simulated digital oilfield | `oilgas field --hours 3 --fault PipelineLeak` |
 | `copilot "<question>"` | Ask the LLM copilot (env: `OILGAS_LLM_*`) | `oilgas copilot "ESP risk at 7 mm/s, 300 °F?"` |
 | `native bench` | Rust vs managed benchmark | `oilgas native bench --size 160` |
+| `deck run` / `deck convert` | Run an Eclipse/OPM deck in the OilGas.Net simulator / normalise it | `oilgas deck run SPE1.DATA` |
+| `opcua serve` / `opcua browse` | Serve the simulated field over OPC UA / browse and read a server | `oilgas opcua browse opc.tcp://localhost:4840` |
 
 Tables print aligned in a terminal. Add `--csv` (where supported) for machine-readable output.
 

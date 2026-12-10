@@ -12,7 +12,7 @@ use crate::{slice, slice_mut, OG_ERR_ARG, OG_ERR_NULL};
 pub unsafe extern "C" fn og_csr_pcg(
     n: usize, row_ptr: *const i32, col_idx: *const i32, values: *const f64, nnz: usize,
     b: *const f64, x: *mut f64, tol: f64, max_iter: i32, residual_out: *mut f64,
-) -> i32 {
+) -> i32 { crate::guard(|| {
     if n == 0 || max_iter <= 0 { return OG_ERR_ARG; }
     let (Some(rp), Some(ci), Some(va), Some(b), Some(x)) =
         (slice(row_ptr, n + 1), slice(col_idx, nnz), slice(values, nnz), slice(b, n), slice_mut(x, n))
@@ -59,6 +59,7 @@ pub unsafe extern "C" fn og_csr_pcg(
     }
     if !residual_out.is_null() { *residual_out = rel; }
     it
+})
 }
 
 #[inline]
@@ -82,7 +83,7 @@ pub fn frac_flow(sw: f64, swc: f64, sor: f64, nw: f64, no: f64, krw_max: f64, kr
 /// # Safety
 /// `sw` must hold n f64 values; `params` must hold 7 values: [swc, sor, nw, no, krw_max, kro_max, mu_w/mu_o].
 #[no_mangle]
-pub unsafe extern "C" fn og_buckley_leverett_1d(sw: *mut f64, n: usize, params: *const f64, courant: f64, steps: i32) -> i32 {
+pub unsafe extern "C" fn og_buckley_leverett_1d(sw: *mut f64, n: usize, params: *const f64, courant: f64, steps: i32) -> i32 { crate::guard(|| {
     if n < 2 || steps < 0 || courant <= 0.0 { return OG_ERR_ARG; }
     let (Some(s), Some(pr)) = (slice_mut(sw, n), slice(params, 7)) else { return OG_ERR_NULL };
     let mut fw = vec![0.0; n];
@@ -93,6 +94,7 @@ pub unsafe extern "C" fn og_buckley_leverett_1d(sw: *mut f64, n: usize, params: 
         for v in s.iter_mut() { *v = v.clamp(pr[0], 1.0 - pr[1]); }
     }
     0
+})
 }
 
 #[cfg(test)]

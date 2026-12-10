@@ -56,10 +56,10 @@ jobs:
 
       - name: Test
         if: matrix.target != 'x86_64-apple-darwin'
-        run: cargo test --release
+        run: cargo test --release --features gpu
 
       - name: Build
-        run: cargo build --release --target ${{ matrix.target }}
+        run: cargo build --release --features gpu --target ${{ matrix.target }}
 
       - uses: actions/upload-artifact@v7
         with:
@@ -143,3 +143,23 @@ jobs:
         env:
           NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
         run: dotnet nuget push "*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+
+  field-app:
+    name: Field app (.NET MAUI, Windows)
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: OilGas.Net
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: OilGas.Net/global.json
+
+      - name: MAUI workload
+        run: dotnet workload install maui-windows
+
+      - name: Build
+        run: dotnet build apps/OilGas.FieldApp/OilGas.FieldApp.csproj -c Release -p:FieldAppTargets=net10.0-windows10.0.19041.0 -p:OilGasBuildNative=false

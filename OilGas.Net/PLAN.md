@@ -45,16 +45,29 @@ metode rekayasa yang benar dan teruji serta mesin Rust untuk komputasi berat.*
 - SCADA (Modbus TCP/RTU, MQTT, DNP3 codec, OPC UA abstraction, alarms), Historian (Swinging Door, Gorilla)
 - AssetManagement (ISO 14224, work orders, RBI, Weibull), AI (pure C# ML, LLM copilot), DigitalTwin
 
-### Phase 4 — Scale-out & Autonomy (v1.x → v2)
-- [ ] GPU kernels (CUDA/wgpu) for the reservoir simulator and seismic migration
-- [ ] Distributed simulation (HPC cluster runner, MPI-style domain decomposition)
-- [ ] Fully implicit compositional simulator; well-model coupling with the nodal module
-- [ ] OpenVDS / ZGY readers through native SDK bindings
-- [ ] Full OPC UA client stack, Sparkplug B protobuf payloads
-- [ ] AI agents that run the twin: autonomous choke/ESP optimisation with RL (RLNet) under safety envelopes
-- [ ] .NET MAUI mobile field app and a HoloLens / OpenXR twin viewer
-- [ ] Interop: OPM Flow decks import/export, DWSIM flowsheet import, OpenFOAM case export
-- [ ] Integrations with the DotNetVibeCoderz ecosystem: GravicodeScience, HF.Net, GDAL.Net, GeoPandas.Net, Cesium.Net, IoTComNet
+### Phase 4 — Scale-out & Autonomy (v2.0) ✅
+- [x] GPU kernels (wgpu: DX12/Vulkan/Metal) for Kirchhoff migration and CSR PCG (reservoir pressure), with Rust CPU and managed fallbacks
+- [x] Distributed simulation: OilGas.Hpc (two-level Schwarz domain decomposition, TCP coordinator/worker cluster, distributed Monte Carlo, ES-MDA)
+- [x] Fully implicit black-oil and IMPEC compositional simulators; wellbore–reservoir coupling with the nodal module (FI and IMPES)
+- [x] OPC UA binary client + server (security None, anonymous) and Sparkplug B protobuf payloads, edge node and host driver
+- [x] AI agents that run the twin: RL (RLNet DQN) and optimiser set-point control under a safety envelope; LLM operations agent
+- [x] .NET MAUI field app (Windows verified, Android builds) and an OpenXR twin viewer (desktop verified; see limitations)
+- [x] Interop: Eclipse/OPM Flow decks import/export/run, DWSIM flowsheet XML import/export, OpenFOAM case export
+- [x] Integrations with the DotNetVibeCoderz ecosystem: GravicodeScience, HF.Net, GDAL.Net, GeoPandas.Net, Cesium.Net, IoTCom.Net
+- [ ] **Deferred:** OpenVDS / ZGY readers. Both need vendor C++ SDKs with no C API; the `ISeismicVolumeSource` seam is ready for an adapter.
+
+Known limitations carried into Phase 5:
+- **XR viewer:** ThreeNet 0.12.3 cannot submit frames to a headset yet, so the XR viewer shows a stereo mirror when a headset is attached.
+- **OPC UA:** no security policies (certificates, signing, encryption) yet.
+- **Unvalidated against the real tools:** DWSIM import was built against a reconstructed schema; generated decks have not been run in OPM Flow, and generated cases have not been run in OpenFOAM.
+- **Simulator scope:** the fully implicit simulator is oil–water only (no dissolved gas yet).
+
+### Phase 5 — Enterprise & field validation (v3)
+- [ ] OPC UA security (Basic256Sha256, certificates, user tokens)
+- [ ] Three-phase fully implicit black-oil with dissolved gas; CPR (two-stage) preconditioner; Rust/GPU linear solver backend
+- [ ] Headset XR rendering once ThreeNet exposes swapchain submission; HoloLens 2 deployment
+- [ ] OpenVDS/ZGY adapters, validation of decks/DWSIM files against the real tools
+- [ ] Hosted digital-twin service (multi-field), authentication and role-based HMI
 
 ## Release & packaging / Rilis & paket
 - NuGet packages per library + `OilGas.Cli` (dotnet tool `oilgas`) + `OilGas.Templates` (dotnet new).

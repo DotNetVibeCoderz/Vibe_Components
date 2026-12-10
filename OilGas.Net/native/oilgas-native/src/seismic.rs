@@ -32,13 +32,14 @@ pub fn ieee_to_ibm(value: f32) -> u32 {
 /// # Safety
 /// `src` must hold 4*n bytes, `dst` n f32 values.
 #[no_mangle]
-pub unsafe extern "C" fn og_ibm_to_ieee(src: *const u8, dst: *mut f32, n: usize) -> i32 {
+pub unsafe extern "C" fn og_ibm_to_ieee(src: *const u8, dst: *mut f32, n: usize) -> i32 { crate::guard(|| {
     let (Some(s), Some(d)) = (slice(src, n * 4), slice_mut(dst, n)) else { return OG_ERR_NULL };
     for (i, out) in d.iter_mut().enumerate() {
         let w = u32::from_be_bytes([s[4 * i], s[4 * i + 1], s[4 * i + 2], s[4 * i + 3]]);
         *out = ibm_to_ieee(w);
     }
     OG_OK
+})
 }
 
 /// Encode n f32 values as big-endian IBM floats into `dst` (4*n bytes).
@@ -46,12 +47,13 @@ pub unsafe extern "C" fn og_ibm_to_ieee(src: *const u8, dst: *mut f32, n: usize)
 /// # Safety
 /// `src` must hold n f32 values, `dst` 4*n bytes.
 #[no_mangle]
-pub unsafe extern "C" fn og_ieee_to_ibm(src: *const f32, dst: *mut u8, n: usize) -> i32 {
+pub unsafe extern "C" fn og_ieee_to_ibm(src: *const f32, dst: *mut u8, n: usize) -> i32 { crate::guard(|| {
     let (Some(s), Some(d)) = (slice(src, n), slice_mut(dst, n * 4)) else { return OG_ERR_NULL };
     for i in 0..n {
         d[4 * i..4 * i + 4].copy_from_slice(&ieee_to_ibm(s[i]).to_be_bytes());
     }
     OG_OK
+})
 }
 
 /// Full linear convolution: out has length nx + nh - 1.
@@ -59,7 +61,7 @@ pub unsafe extern "C" fn og_ieee_to_ibm(src: *const f32, dst: *mut u8, n: usize)
 /// # Safety
 /// Pointers must be valid for the given lengths.
 #[no_mangle]
-pub unsafe extern "C" fn og_convolve(x: *const f64, nx: usize, h: *const f64, nh: usize, out: *mut f64) -> i32 {
+pub unsafe extern "C" fn og_convolve(x: *const f64, nx: usize, h: *const f64, nh: usize, out: *mut f64) -> i32 { crate::guard(|| {
     if nx == 0 || nh == 0 { return OG_ERR_ARG; }
     let (Some(x), Some(h), Some(o)) = (slice(x, nx), slice(h, nh), slice_mut(out, nx + nh - 1)) else { return OG_ERR_NULL };
     o.fill(0.0);
@@ -70,6 +72,7 @@ pub unsafe extern "C" fn og_convolve(x: *const f64, nx: usize, h: *const f64, nh
         for (r, hv) in row.iter_mut().zip(h.iter()) { *r += xi * hv; }
     }
     OG_OK
+})
 }
 
 /// Automatic gain control with a centered RMS window of `window` samples, applied to `ntraces`
@@ -78,7 +81,7 @@ pub unsafe extern "C" fn og_convolve(x: *const f64, nx: usize, h: *const f64, nh
 /// # Safety
 /// `data` and `out` must hold ntraces*ns f32 values.
 #[no_mangle]
-pub unsafe extern "C" fn og_agc(data: *const f32, out: *mut f32, ntraces: usize, ns: usize, window: usize) -> i32 {
+pub unsafe extern "C" fn og_agc(data: *const f32, out: *mut f32, ntraces: usize, ns: usize, window: usize) -> i32 { crate::guard(|| {
     if ns == 0 || window == 0 { return OG_ERR_ARG; }
     let total = ntraces * ns;
     let (Some(d), Some(o)) = (slice(data, total), slice_mut(out, total)) else { return OG_ERR_NULL };
@@ -94,6 +97,7 @@ pub unsafe extern "C" fn og_agc(data: *const f32, out: *mut f32, ntraces: usize,
         }
     });
     OG_OK
+})
 }
 
 fn agc_trace(tr: &[f32], out: &mut [f32], window: usize) {

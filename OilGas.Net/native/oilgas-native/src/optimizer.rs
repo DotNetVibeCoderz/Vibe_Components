@@ -13,7 +13,7 @@ pub type Objective = unsafe extern "C" fn(x: *const f64, n: usize, user: *mut c_
 /// `x` must hold n values; `f` must be a valid function pointer for the duration of the call.
 #[no_mangle]
 pub unsafe extern "C" fn og_nelder_mead(f: Option<Objective>, user: *mut c_void, x: *mut f64, n: usize,
-    step: f64, tol: f64, max_iter: i32, f_out: *mut f64) -> i32 {
+    step: f64, tol: f64, max_iter: i32, f_out: *mut f64) -> i32 { crate::guard(|| {
     let Some(f) = f else { return OG_ERR_NULL };
     if n == 0 || max_iter <= 0 { return OG_ERR_ARG; }
     let Some(x0) = slice_mut(x, n) else { return OG_ERR_NULL };
@@ -65,6 +65,7 @@ pub unsafe extern "C" fn og_nelder_mead(f: Option<Objective>, user: *mut c_void,
     x0.copy_from_slice(&pts[bi]);
     if let Some(fo) = slice_mut(f_out, 1) { fo[0] = vals[bi]; }
     it
+})
 }
 
 #[cfg(test)]

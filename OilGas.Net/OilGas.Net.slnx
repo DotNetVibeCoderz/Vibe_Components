@@ -3,6 +3,7 @@
     <Project Path="apps/OilGas.Gallery.Desktop/OilGas.Gallery.Desktop.csproj" />
     <Project Path="apps/OilGas.Gallery.Shared/OilGas.Gallery.Shared.csproj" />
     <Project Path="apps/OilGas.Gallery.Web/OilGas.Gallery.Web.csproj" />
+    <Project Path="apps/OilGas.XrViewer/OilGas.XrViewer.csproj" />
   </Folder>
   <Folder Name="/samples/" />
   <Folder Name="/samples/generators/">
@@ -39,6 +40,7 @@
     <Project Path="src/OilGas.Reservoir/OilGas.Reservoir.csproj" />
     <Project Path="src/OilGas.SCADA/OilGas.SCADA.csproj" />
     <Project Path="src/OilGas.Seismic/OilGas.Seismic.csproj" />
+    <Project Path="src/OilGas.Simulation/OilGas.Simulation.csproj" />
     <Project Path="src/OilGas.Thermo/OilGas.Thermo.csproj" />
     <Project Path="src/OilGas.Visualization/OilGas.Visualization.csproj" />
     <Project Path="src/OilGas.WellLog/OilGas.WellLog.csproj" />
@@ -57,6 +59,7 @@
     <Project Path="tests/OilGas.Integrations.Tests/OilGas.Integrations.Tests.csproj" />
     <Project Path="tests/OilGas.Interop.Tests/OilGas.Interop.Tests.csproj" />
     <Project Path="tests/OilGas.Operations.Tests/OilGas.Operations.Tests.csproj" />
+    <Project Path="tests/OilGas.Simulation.Tests/OilGas.Simulation.Tests.csproj" />
     <Project Path="tests/OilGas.Subsurface.Tests/OilGas.Subsurface.Tests.csproj" />
   </Folder>
   <Folder Name="/tools/">

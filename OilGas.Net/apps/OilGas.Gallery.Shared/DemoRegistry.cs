@@ -14,6 +14,8 @@ internal static class DemoRegistry
         new RopOptimizationDemo(),
         new EspFailureDemo(),
         new MlForecastDemo(),
+        new OpcUaDemo(),
+        new AutonomyDemo(),
         // Midstream
         new FieldMapDemo(),
         new HydrateDemo(),
@@ -39,6 +41,9 @@ internal static class DemoRegistry
         new WaterfloodSimulationDemo(),
         new BuckleyLeverettDemo(),
         new WellTestDemo(),
+        new EclipseDeckDemo(),
+        new FullyImplicitDemo(),
+        new CompositionalDemo(),
         // Exploration
         new SeismicProcessingDemo(),
         new SeismicInterpretationDemo(),
@@ -48,5 +53,7 @@ internal static class DemoRegistry
         new NativeEngineDemo(),
         new UnitsDemo(),
         new CfdDemo(),
+        new GpuMigrationDemo(),
+        new DomainDecompositionDemo(),
     ];
 }

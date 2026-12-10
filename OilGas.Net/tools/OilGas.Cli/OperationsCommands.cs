@@ -7,7 +7,7 @@ namespace OilGas.Cli;
 internal static partial class Commands
 {
     /// <summary>SCADA / digital twin / AI commands.</summary>
-    private static IEnumerable<Command> OperationsCommands() => [Field(), Copilot()];
+    private static IEnumerable<Command> OperationsCommands() => [Field(), Copilot(), .. Phase4Commands()];
 
     private static Command Field()
     {

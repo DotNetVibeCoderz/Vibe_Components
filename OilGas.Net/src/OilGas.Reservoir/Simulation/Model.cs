@@ -189,6 +189,14 @@ public enum SimWellControl
 public sealed record SimWell(string Name, SimWellType Type, int I, int J, int KTop, int KBottom, SimWellControl Control,
     double TargetRateStbPerDay, double BhpPsi, double WellboreRadiusFt = 0.25, double Skin = 0);
 
+/// <summary>Linearized inflow of a well (surface units): q ≈ ProductivityIndex·(AverageBlockPressurePsia − p_wf).</summary>
+public readonly record struct WellInflow(string WellName, double ProductivityIndex, double AverageBlockPressurePsia, double WaterCut,
+    double BhpPsia, double OilRateStbPerDay, double WaterRateStbPerDay, SimWellControl ActiveControl)
+{
+    /// <summary>Liquid rate (STB/d) at a given flowing bottom-hole pressure.</summary>
+    public double LiquidRateAt(double pwfPsia) => Math.Max(0, ProductivityIndex * (AverageBlockPressurePsia - pwfPsia));
+}
+
 /// <summary>Simulation numerical options.</summary>
 public sealed record SimulationOptions(double InitialDtDays = 1, double MaxDtDays = 30, double MinDtDays = 1e-4, double MaxSaturationChange = 0.05,
     double MaxPressureChangePsi = 500, double SolverTolerance = 1e-9, int MaxSolverIterations = 5000);
