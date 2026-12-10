@@ -120,7 +120,17 @@ jobs:
           ls artifacts/packages
 
       - name: Verify native runtimes in package
-        run: unzip -l artifacts/packages/OilGas.Interop.Rust.*.nupkg | grep runtimes/
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $pkg = Get-ChildItem artifacts/packages/OilGas.Interop.Rust.*.nupkg | Where-Object Name -notlike '*.snupkg' | Select-Object -First 1
+          $zip = [System.IO.Compression.ZipFile]::OpenRead($pkg.FullName)
+          $entries = $zip.Entries.FullName | Where-Object { $_ -like 'runtimes/*' }
+          $zip.Dispose()
+          $entries
+          foreach ($rid in 'win-x64', 'linux-x64', 'linux-arm64', 'osx-arm64', 'osx-x64') {
+            if (-not ($entries | Where-Object { $_ -like "runtimes/$rid/native/*" })) { throw "missing native runtime $rid in $($pkg.Name)" }
+          }
 
       - uses: actions/upload-artifact@v7
         with:
