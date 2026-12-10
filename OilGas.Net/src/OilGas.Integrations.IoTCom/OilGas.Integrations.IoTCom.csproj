@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Integrations.IoTCom</RootNamespace>
+    <Description>OilGas.Net SCADA drivers over IoTCom.Net: IScadaDriver adapters for IoTCom Modbus clients and MQTT endpoints, usable by ScadaScanner.</Description>
+    <PackageTags>$(PackageTags);integration;iot;modbus;mqtt;scada</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OilGas.SCADA/OilGas.SCADA.csproj" />
+    <PackageReference Include="IoTCom.Net.Core" />
+    <PackageReference Include="IoTCom.Net.Protocols.Modbus" />
+    <PackageReference Include="IoTCom.Net.Adapters.Mqtt" />
+  </ItemGroup>
+</Project>

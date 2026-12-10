@@ -91,22 +91,29 @@ public sealed class MqttBroker : IAsyncDisposable
                         {
                             var (id, filters) = MqttCodec.ParseSubscribe(pkt.Body);
                             var codes = new byte[filters.Count];
-                            for (int i = 0; i < filters.Count; i++)
+                            // Hold the delivery gate so live messages routed by other sessions cannot overtake the
+                            // SUBACK + retained messages of this subscription (ordering guarantee).
+                            await s.DeliveryGate.WaitAsync(ct).ConfigureAwait(false);
+                            try
                             {
-                                var (f, q) = filters[i];
-                                if (!MqttTopic.IsValidFilter(f)) { codes[i] = 0x80; continue; }
-                                var granted = q > MqttQos.AtLeastOnce ? MqttQos.AtLeastOnce : q;
-                                lock (s.Subscriptions) { s.Subscriptions[f] = granted; }
-                                codes[i] = (byte)granted;
-                            }
-                            await s.SendAsync(MqttCodec.SubAck(id, codes), ct).ConfigureAwait(false);
-                            foreach (var r in _retained.Values)
                                 for (int i = 0; i < filters.Count; i++)
-                                    if (codes[i] != 0x80 && MqttTopic.Matches(filters[i].Filter, r.Topic))
-                                    {
-                                        await DeliverAsync(s, r, (MqttQos)Math.Min(codes[i], (byte)r.Qos), true, ct).ConfigureAwait(false);
-                                        break;
-                                    }
+                                {
+                                    var (f, q) = filters[i];
+                                    if (!MqttTopic.IsValidFilter(f)) { codes[i] = 0x80; continue; }
+                                    var granted = q > MqttQos.AtLeastOnce ? MqttQos.AtLeastOnce : q;
+                                    lock (s.Subscriptions) { s.Subscriptions[f] = granted; }
+                                    codes[i] = (byte)granted;
+                                }
+                                await s.SendAsync(MqttCodec.SubAck(id, codes), ct).ConfigureAwait(false);
+                                foreach (var r in _retained.Values)
+                                    for (int i = 0; i < filters.Count; i++)
+                                        if (codes[i] != 0x80 && MqttTopic.Matches(filters[i].Filter, r.Topic))
+                                        {
+                                            await DeliverAsync(s, r, (MqttQos)Math.Min(codes[i], (byte)r.Qos), true, ct).ConfigureAwait(false);
+                                            break;
+                                        }
+                            }
+                            finally { s.DeliveryGate.Release(); }
                             break;
                         }
                     case MqttPacketType.Unsubscribe:
@@ -165,8 +172,15 @@ public sealed class MqttBroker : IAsyncDisposable
                     if (MqttTopic.Matches(kv.Key, msg.Topic) && (best is null || kv.Value > best)) best = kv.Value;
             if (best is { } q)
             {
-                try { await DeliverAsync(s, msg, q < msg.Qos ? q : msg.Qos, false, ct).ConfigureAwait(false); }
+                bool gated = false;
+                try
+                {
+                    await s.DeliveryGate.WaitAsync(ct).ConfigureAwait(false);
+                    gated = true;
+                    await DeliverAsync(s, msg, q < msg.Qos ? q : msg.Qos, false, ct).ConfigureAwait(false);
+                }
                 catch (Exception) { /* drop for failing subscriber */ }
+                finally { if (gated) s.DeliveryGate.Release(); }
             }
         }
     }
@@ -198,6 +212,8 @@ public sealed class MqttBroker : IAsyncDisposable
         public string ClientId { get; set; } = "";
         public MqttMessage? Will { get; set; }
         public Dictionary<string, MqttQos> Subscriptions { get; } = new(StringComparer.Ordinal);
+        /// <summary>Serialises SUBACK + retained delivery against live routing to this session.</summary>
+        public SemaphoreSlim DeliveryGate { get; } = new(1, 1);
 
         public ushort NextId()
         {

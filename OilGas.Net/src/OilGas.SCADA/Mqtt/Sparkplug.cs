@@ -114,7 +114,8 @@ public static class SparkplugPayload
 public sealed class MqttDriver : ScadaDriverBase
 {
     private readonly ConcurrentDictionary<string, TagValue> _last = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, byte> _topics = new(StringComparer.Ordinal);
+    // topic → in-flight/completed SUBSCRIBE (awaited by every caller, so nobody returns before the SUBACK)
+    private readonly ConcurrentDictionary<string, Lazy<Task>> _topics = new(StringComparer.Ordinal);
     private ulong _seq;
 
     public MqttDriver(string name, MqttClientOptions options) : base(name)
@@ -130,8 +131,15 @@ public sealed class MqttDriver : ScadaDriverBase
     public override async ValueTask ConnectAsync(CancellationToken ct = default)
     {
         await Client.ConnectAsync(ct).ConfigureAwait(false);
-        foreach (var t in _topics.Keys) await Client.SubscribeAsync(t, SubscribeQos, ct).ConfigureAwait(false);
+        foreach (var t in _topics.Keys)
+        {
+            var task = SubscribeTopicAsync(t);
+            _topics[t] = new Lazy<Task>(task);
+            await task.WaitAsync(ct).ConfigureAwait(false);
+        }
     }
+
+    private Task SubscribeTopicAsync(string topic) => Client.SubscribeAsync(topic, SubscribeQos, CancellationToken.None).AsTask();
 
     public override ValueTask DisconnectAsync(CancellationToken ct = default) => Client.DisconnectAsync();
 
@@ -141,14 +149,25 @@ public sealed class MqttDriver : ScadaDriverBase
         return i < 0 ? address : address[..i];
     }
 
-    /// <summary>Ensure the topic of <paramref name="address"/> is subscribed.</summary>
+    /// <summary>
+    /// Ensure the topic of <paramref name="address"/> is subscribed. Completes only once the broker has acknowledged the
+    /// SUBSCRIBE (SUBACK), also when another caller (e.g. <see cref="ScadaDriverBase.Subscribe"/>) started it first.
+    /// </summary>
     public async ValueTask EnsureSubscribedAsync(string address, CancellationToken ct = default)
     {
         var topic = TopicOf(address);
-        if (_topics.TryAdd(topic, 0) && Client.IsConnected) await Client.SubscribeAsync(topic, SubscribeQos, ct).ConfigureAwait(false);
+        var entry = _topics.GetOrAdd(topic, t => new Lazy<Task>(() => Client.IsConnected ? SubscribeTopicAsync(t) : Task.CompletedTask));
+        try { await entry.Value.WaitAsync(ct).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // keep the topic registered (re-subscribed on the next ConnectAsync) but allow a retry now
+            _topics.TryUpdate(topic, new Lazy<Task>(() => Client.IsConnected ? SubscribeTopicAsync(topic) : Task.CompletedTask), entry);
+            throw;
+        }
     }
 
-    protected override void OnSubscribed(string address) => _ = EnsureSubscribedAsync(address).AsTask();
+    protected override void OnSubscribed(string address) =>
+        _ = EnsureSubscribedAsync(address).AsTask().ContinueWith(static t => _ = t.Exception, TaskContinuationOptions.OnlyOnFaulted);
 
     public override async ValueTask<TagValue> ReadAsync(string address, CancellationToken ct = default)
     {

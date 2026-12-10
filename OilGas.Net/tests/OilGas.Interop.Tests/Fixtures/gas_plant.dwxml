@@ -1,0 +1,386 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Representative DWSIM-style flowsheet written by hand for OilGas.Net tests (DWSIM_Simulation_Data subset). -->
+<DWSIM_Simulation_Data>
+  <GeneralInfo><BuildVersion>8.8.0.0</BuildVersion><BuildDate>2024-06-01</BuildDate><SavedOn>2026-12-10T10:00:00</SavedOn><SavedFrom>Windows</SavedFrom></GeneralInfo>
+  <SimulationObjects>
+    <SimulationObject>
+      <Type>DWSIM.Thermodynamics.Streams.MaterialStream</Type>
+      <Name>MAT-01</Name>
+      <Phases>
+        <Phase>
+          <ID>0</ID>
+          <ComponentName>Mixture</ComponentName>
+          <Compounds>
+            <Compound><Name>Methane</Name><MoleFraction>0.7</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Ethane</Name><MoleFraction>0.08</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Propane</Name><MoleFraction>0.05</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>N-butane</Name><MoleFraction>0.04</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Water</Name><MoleFraction>0.1</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Argon</Name><MoleFraction>0.03</MoleFraction><MassFraction>0</MassFraction></Compound>
+          </Compounds>
+          <Properties>
+            <temperature>330</temperature>
+            <pressure>6000000.0</pressure>
+            <molarflow>100.0</molarflow>
+          </Properties>
+        </Phase>
+        <Phase><ID>2</ID><ComponentName>Vapor</ComponentName><Compounds /><Properties /></Phase>
+      </Phases>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.Thermodynamics.Streams.MaterialStream</Type>
+      <Name>MAT-02</Name>
+      <Phases>
+        <Phase>
+          <ID>0</ID>
+          <ComponentName>Mixture</ComponentName>
+          <Compounds>
+            <Compound><Name>Methane</Name><MoleFraction>0</MoleFraction><MassFraction>0.4</MassFraction></Compound>
+            <Compound><Name>Ethane</Name><MoleFraction>0</MoleFraction><MassFraction>0.1</MassFraction></Compound>
+            <Compound><Name>Propane</Name><MoleFraction>0</MoleFraction><MassFraction>0.1</MassFraction></Compound>
+            <Compound><Name>N-butane</Name><MoleFraction>0</MoleFraction><MassFraction>0.1</MassFraction></Compound>
+            <Compound><Name>Water</Name><MoleFraction>0</MoleFraction><MassFraction>0.3</MassFraction></Compound>
+            <Compound><Name>Argon</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+          </Compounds>
+          <Properties>
+            <temperature>340</temperature>
+            <pressure>6200000.0</pressure>
+            <massflow>1.5</massflow>
+          </Properties>
+        </Phase>
+        <Phase><ID>2</ID><ComponentName>Vapor</ComponentName><Compounds /><Properties /></Phase>
+      </Phases>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.Thermodynamics.Streams.MaterialStream</Type>
+      <Name>MAT-03</Name>
+      <Phases>
+        <Phase>
+          <ID>0</ID>
+          <ComponentName>Mixture</ComponentName>
+          <Compounds>
+            <Compound><Name>Methane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Ethane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Propane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>N-butane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Water</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Argon</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+          </Compounds>
+          <Properties>
+            <temperature>300</temperature>
+            <pressure>101325</pressure>
+          </Properties>
+        </Phase>
+        <Phase><ID>2</ID><ComponentName>Vapor</ComponentName><Compounds /><Properties /></Phase>
+      </Phases>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.Thermodynamics.Streams.MaterialStream</Type>
+      <Name>MAT-04</Name>
+      <Phases>
+        <Phase>
+          <ID>0</ID>
+          <ComponentName>Mixture</ComponentName>
+          <Compounds>
+            <Compound><Name>Methane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Ethane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Propane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>N-butane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Water</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Argon</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+          </Compounds>
+          <Properties>
+            <temperature>300</temperature>
+            <pressure>101325</pressure>
+          </Properties>
+        </Phase>
+        <Phase><ID>2</ID><ComponentName>Vapor</ComponentName><Compounds /><Properties /></Phase>
+      </Phases>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.Thermodynamics.Streams.MaterialStream</Type>
+      <Name>MAT-05</Name>
+      <Phases>
+        <Phase>
+          <ID>0</ID>
+          <ComponentName>Mixture</ComponentName>
+          <Compounds>
+            <Compound><Name>Methane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Ethane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Propane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>N-butane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Water</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Argon</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+          </Compounds>
+          <Properties>
+            <temperature>300</temperature>
+            <pressure>101325</pressure>
+          </Properties>
+        </Phase>
+        <Phase><ID>2</ID><ComponentName>Vapor</ComponentName><Compounds /><Properties /></Phase>
+      </Phases>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.Thermodynamics.Streams.MaterialStream</Type>
+      <Name>MAT-06</Name>
+      <Phases>
+        <Phase>
+          <ID>0</ID>
+          <ComponentName>Mixture</ComponentName>
+          <Compounds>
+            <Compound><Name>Methane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Ethane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Propane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>N-butane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Water</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Argon</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+          </Compounds>
+          <Properties>
+            <temperature>300</temperature>
+            <pressure>101325</pressure>
+          </Properties>
+        </Phase>
+        <Phase><ID>2</ID><ComponentName>Vapor</ComponentName><Compounds /><Properties /></Phase>
+      </Phases>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.Thermodynamics.Streams.MaterialStream</Type>
+      <Name>MAT-07</Name>
+      <Phases>
+        <Phase>
+          <ID>0</ID>
+          <ComponentName>Mixture</ComponentName>
+          <Compounds>
+            <Compound><Name>Methane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Ethane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Propane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>N-butane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Water</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Argon</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+          </Compounds>
+          <Properties>
+            <temperature>300</temperature>
+            <pressure>101325</pressure>
+          </Properties>
+        </Phase>
+        <Phase><ID>2</ID><ComponentName>Vapor</ComponentName><Compounds /><Properties /></Phase>
+      </Phases>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.Thermodynamics.Streams.MaterialStream</Type>
+      <Name>MAT-08</Name>
+      <Phases>
+        <Phase>
+          <ID>0</ID>
+          <ComponentName>Mixture</ComponentName>
+          <Compounds>
+            <Compound><Name>Methane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Ethane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Propane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>N-butane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Water</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Argon</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+          </Compounds>
+          <Properties>
+            <temperature>300</temperature>
+            <pressure>101325</pressure>
+          </Properties>
+        </Phase>
+        <Phase><ID>2</ID><ComponentName>Vapor</ComponentName><Compounds /><Properties /></Phase>
+      </Phases>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.Thermodynamics.Streams.MaterialStream</Type>
+      <Name>MAT-09</Name>
+      <Phases>
+        <Phase>
+          <ID>0</ID>
+          <ComponentName>Mixture</ComponentName>
+          <Compounds>
+            <Compound><Name>Methane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Ethane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Propane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>N-butane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Water</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Argon</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+          </Compounds>
+          <Properties>
+            <temperature>300</temperature>
+            <pressure>101325</pressure>
+          </Properties>
+        </Phase>
+        <Phase><ID>2</ID><ComponentName>Vapor</ComponentName><Compounds /><Properties /></Phase>
+      </Phases>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.Thermodynamics.Streams.MaterialStream</Type>
+      <Name>MAT-10</Name>
+      <Phases>
+        <Phase>
+          <ID>0</ID>
+          <ComponentName>Mixture</ComponentName>
+          <Compounds>
+            <Compound><Name>Methane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Ethane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Propane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>N-butane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Water</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Argon</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+          </Compounds>
+          <Properties>
+            <temperature>300</temperature>
+            <pressure>101325</pressure>
+          </Properties>
+        </Phase>
+        <Phase><ID>2</ID><ComponentName>Vapor</ComponentName><Compounds /><Properties /></Phase>
+      </Phases>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.Thermodynamics.Streams.MaterialStream</Type>
+      <Name>MAT-11</Name>
+      <Phases>
+        <Phase>
+          <ID>0</ID>
+          <ComponentName>Mixture</ComponentName>
+          <Compounds>
+            <Compound><Name>Methane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Ethane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Propane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>N-butane</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Water</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+            <Compound><Name>Argon</Name><MoleFraction>0</MoleFraction><MassFraction>0</MassFraction></Compound>
+          </Compounds>
+          <Properties>
+            <temperature>300</temperature>
+            <pressure>101325</pressure>
+          </Properties>
+        </Phase>
+        <Phase><ID>2</ID><ComponentName>Vapor</ComponentName><Compounds /><Properties /></Phase>
+      </Phases>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.UnitOperations.Streams.EnergyStream</Type>
+      <Name>EN-01</Name>
+      <EnergyFlow>100</EnergyFlow>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.UnitOperations.UnitOperations.Mixer</Type>
+      <Name>MIX-01</Name>
+      <PressureCalculation>Minimum</PressureCalculation>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.UnitOperations.UnitOperations.Heater</Type>
+      <Name>HEAT-01</Name>
+      <CalcMode>OutletTemperature</CalcMode>
+      <OutletTemperature>350</OutletTemperature>
+      <DeltaP>50000</DeltaP>
+      <Eficiencia>100</Eficiencia>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.UnitOperations.UnitOperations.Valve</Type>
+      <Name>VALV-01</Name>
+      <CalcMode>OutletPressure</CalcMode>
+      <OutletPressure>3000000</OutletPressure>
+      <DeltaP>0</DeltaP>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.UnitOperations.UnitOperations.Vessel</Type>
+      <Name>SEP-01</Name>
+      <OverrideP>False</OverrideP>
+      <OverrideT>False</OverrideT>
+      <FlashPressure>0</FlashPressure>
+      <FlashTemperature>0</FlashTemperature>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.UnitOperations.UnitOperations.Compressor</Type>
+      <Name>COMP-01</Name>
+      <CalcMode>OutletPressure</CalcMode>
+      <POut>8000000</POut>
+      <AdiabaticEfficiency>78</AdiabaticEfficiency>
+      <ProcessPath>Adiabatic</ProcessPath>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.UnitOperations.UnitOperations.Splitter</Type>
+      <Name>SPL-01</Name>
+      <OperationMode>SplitRatios</OperationMode>
+      <Ratios><anyType>0.9</anyType><anyType>0.1</anyType></Ratios>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.UnitOperations.UnitOperations.Pump</Type>
+      <Name>PUMP-01</Name>
+      <CalcMode>OutletPressure</CalcMode>
+      <Pout>5000000</Pout>
+      <Eficiencia>70</Eficiencia>
+    </SimulationObject>
+    <SimulationObject>
+      <Type>DWSIM.UnitOperations.UnitOperations.Pipe</Type>
+      <Name>PIPE-01</Name>
+    </SimulationObject>
+  </SimulationObjects>
+  <GraphicObjects>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.MaterialStreamGraphic</Type><ObjectType>MaterialStream</ObjectType><Name>MAT-01</Name><Tag>Well A</Tag><X>60</X><Y>100</Y>
+      <InputConnectors><Connector IsAttached="False" ConnType="ConIn" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="MIX-01" AttachedToConnIndex="0" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.MaterialStreamGraphic</Type><ObjectType>MaterialStream</ObjectType><Name>MAT-02</Name><Tag>Well B</Tag><X>120</X><Y>100</Y>
+      <InputConnectors><Connector IsAttached="False" ConnType="ConIn" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="MIX-01" AttachedToConnIndex="1" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.MaterialStreamGraphic</Type><ObjectType>MaterialStream</ObjectType><Name>MAT-03</Name><Tag>Mixed</Tag><X>180</X><Y>100</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="MIX-01" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="HEAT-01" AttachedToConnIndex="0" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.MaterialStreamGraphic</Type><ObjectType>MaterialStream</ObjectType><Name>MAT-04</Name><Tag>Heated</Tag><X>240</X><Y>100</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="HEAT-01" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="VALV-01" AttachedToConnIndex="0" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.MaterialStreamGraphic</Type><ObjectType>MaterialStream</ObjectType><Name>MAT-05</Name><Tag>Letdown</Tag><X>300</X><Y>100</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="VALV-01" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="SEP-01" AttachedToConnIndex="0" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.MaterialStreamGraphic</Type><ObjectType>MaterialStream</ObjectType><Name>MAT-06</Name><Tag>Gas</Tag><X>360</X><Y>100</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="SEP-01" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="COMP-01" AttachedToConnIndex="0" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.MaterialStreamGraphic</Type><ObjectType>MaterialStream</ObjectType><Name>MAT-07</Name><Tag>Liquid</Tag><X>420</X><Y>100</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="SEP-01" AttachedFromConnIndex="1" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="PUMP-01" AttachedToConnIndex="0" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.MaterialStreamGraphic</Type><ObjectType>MaterialStream</ObjectType><Name>MAT-08</Name><Tag>HP Gas</Tag><X>480</X><Y>100</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="COMP-01" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="SPL-01" AttachedToConnIndex="0" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.MaterialStreamGraphic</Type><ObjectType>MaterialStream</ObjectType><Name>MAT-09</Name><Tag>Export Gas</Tag><X>540</X><Y>100</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="SPL-01" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="False" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.MaterialStreamGraphic</Type><ObjectType>MaterialStream</ObjectType><Name>MAT-10</Name><Tag>Fuel Gas</Tag><X>600</X><Y>100</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="SPL-01" AttachedFromConnIndex="1" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="False" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.MaterialStreamGraphic</Type><ObjectType>MaterialStream</ObjectType><Name>MAT-11</Name><Tag>Liquid HP</Tag><X>660</X><Y>100</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="PUMP-01" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="False" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.EnergyStreamGraphic</Type><ObjectType>EnergyStream</ObjectType><Name>EN-01</Name><Tag>Q-100</Tag><InputConnectors /><OutputConnectors><Connector IsAttached="True" ConnType="ConEn" AttachedToObjID="HEAT-01" AttachedToConnIndex="0" AttachedToEnergyConn="True" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.Shapes.NodeInGraphic</Type><ObjectType>NodeIn</ObjectType><Name>MIX-01</Name><Tag>MIX-100</Tag><X>200</X><Y>200</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="MAT-01" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="MAT-02" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="MAT-03" AttachedToConnIndex="0" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.Shapes.HeaterGraphic</Type><ObjectType>Heater</ObjectType><Name>HEAT-01</Name><Tag>E-100</Tag><X>200</X><Y>200</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="MAT-03" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /><Connector IsAttached="True" ConnType="ConEn" AttachedFromObjID="EN-01" AttachedFromConnIndex="0" AttachedFromEnergyConn="True" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="MAT-04" AttachedToConnIndex="0" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.Shapes.ValveGraphic</Type><ObjectType>Valve</ObjectType><Name>VALV-01</Name><Tag>VLV-100</Tag><X>200</X><Y>200</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="MAT-04" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="MAT-05" AttachedToConnIndex="0" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.Shapes.VesselGraphic</Type><ObjectType>Vessel</ObjectType><Name>SEP-01</Name><Tag>V-100</Tag><X>200</X><Y>200</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="MAT-05" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="MAT-06" AttachedToConnIndex="0" AttachedToEnergyConn="False" /><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="MAT-07" AttachedToConnIndex="0" AttachedToEnergyConn="False" /><Connector IsAttached="False" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.Shapes.CompressorGraphic</Type><ObjectType>Compressor</ObjectType><Name>COMP-01</Name><Tag>K-100</Tag><X>200</X><Y>200</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="MAT-06" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="MAT-08" AttachedToConnIndex="0" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.Shapes.NodeOutGraphic</Type><ObjectType>NodeOut</ObjectType><Name>SPL-01</Name><Tag>TEE-100</Tag><X>200</X><Y>200</Y>
+      <InputConnectors><Connector IsAttached="True" ConnType="ConIn" AttachedFromObjID="MAT-08" AttachedFromConnIndex="0" AttachedFromEnergyConn="False" AttachedToObjID="" AttachedToConnIndex="" AttachedToEnergyConn="" /></InputConnectors>
+      <OutputConnectors><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="MAT-09" AttachedToConnIndex="0" AttachedToEnergyConn="False" /><Connector IsAttached="True" ConnType="ConOut" AttachedFromObjID="" AttachedFromConnIndex="" AttachedFromEnergyConn="" AttachedToObjID="MAT-10" AttachedToConnIndex="0" AttachedToEnergyConn="False" /></OutputConnectors></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.Shapes.PumpGraphic</Type><ObjectType>Pump</ObjectType><Name>PUMP-01</Name><Tag>P-100</Tag><X>200</X><Y>200</Y>
+      <InputConnectors /><OutputConnectors /></GraphicObject>
+    <GraphicObject><Type>DWSIM.Drawing.SkiaSharp.GraphicObjects.Shapes.PipeGraphic</Type><ObjectType>Pipe</ObjectType><Name>PIPE-01</Name><Tag>PIPE-100</Tag><InputConnectors /><OutputConnectors /></GraphicObject>
+  </GraphicObjects>
+  <PropertyPackages><PropertyPackage><ComponentName>Peng-Robinson (PR)</ComponentName><Tag>PR</Tag></PropertyPackage></PropertyPackages>
+  <Compounds>
+    <Compound><Name>Methane</Name><OriginalDB>ChemSep</OriginalDB></Compound>
+    <Compound><Name>Ethane</Name><OriginalDB>ChemSep</OriginalDB></Compound>
+    <Compound><Name>Propane</Name><OriginalDB>ChemSep</OriginalDB></Compound>
+    <Compound><Name>N-butane</Name><OriginalDB>ChemSep</OriginalDB></Compound>
+    <Compound><Name>Water</Name><OriginalDB>ChemSep</OriginalDB></Compound>
+    <Compound><Name>Argon</Name><OriginalDB>ChemSep</OriginalDB></Compound>
+  </Compounds>
+</DWSIM_Simulation_Data>

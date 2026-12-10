@@ -2,7 +2,7 @@
 
 ## Ringkasan
 
-`OilGas.SCADA` adalah lapisan konektivitas lapangan pada OilGas.Net: basis data tag yang thread-safe dengan penskalaan raw→EU, deadband pelaporan dan batas alarm; mesin alarm sesuai ISA-18.2; scanner polling yang meneruskan nilai ke HMI, historian dan digital twin; serta driver protokol yang diimplementasikan langsung di atas `System.Net.Sockets` (tanpa paket pihak ketiga): Modbus TCP/RTU (klien **dan** server), MQTT 3.1.1 (klien **dan** broker in-process) dengan topik bergaya Sparkplug-B, codec DNP3, abstraksi OPC UA, serta driver simulasi lapangan minyak yang realistis untuk dasbor Gallery.
+`OilGas.SCADA` adalah lapisan konektivitas lapangan pada OilGas.Net: basis data tag yang thread-safe dengan penskalaan raw→EU, deadband pelaporan dan batas alarm; mesin alarm sesuai ISA-18.2; scanner polling yang meneruskan nilai ke HMI, historian dan digital twin; serta driver protokol yang diimplementasikan langsung di atas `System.Net.Sockets` (tanpa paket pihak ketiga): Modbus TCP/RTU (klien **dan** server), MQTT 3.1.1 (klien **dan** broker in-process) dengan topik bergaya Sparkplug-B, Sparkplug B protobuf (edge node + host driver), codec DNP3, klien **dan** server biner OPC UA native (UA TCP, SecurityPolicy None), serta driver simulasi lapangan minyak yang realistis untuk dasbor Gallery.
 
 ## Fitur
 
@@ -10,8 +10,10 @@
 - **Model driver**: `IScadaDriver` (Connect/Read/ReadMany/Write/Subscribe) + `ScadaDriverBase`
 - **Modbus**: FC 1, 2, 3, 4, 5, 6, 15, 16; framing MBAP (`ModbusTcpClient`, `ModbusTcpServer` multi-klien di atas `ModbusDataStore`); codec frame RTU dengan CRC-16 (`ModbusRtuCodec`), `ModbusRtuMaster` di atas `IModbusRtuTransport` apa pun (stream/serial atau simulator loopback); nilai 32/64-bit dengan urutan word ABCD/CDAB/BADC/DCBA; `ModbusDriver` dengan penggabungan block-read dan sintaks alamat `[unit/]hr:100:f32:cdab`
 - **MQTT 3.1.1**: CONNECT, PUBLISH QoS 0/1, SUBSCRIBE/UNSUBSCRIBE, keep-alive PINGREQ, DISCONNECT, last will; `MqttBroker` dengan wildcard dan retained message; `SparkplugTopic` + `SparkplugPayload` berformat JSON; `MqttDriver` (alamat `topic` atau `topic#metric`)
+- **Sparkplug B (protobuf)**: codec wire-format protobuf yang ditulis tangan untuk Payload `sparkplug_b.proto` Eclipse Tahu (`SparkplugBPayload`: timestamp, metrik dengan name/alias/timestamp/datatype/is_historical/is_transient/is_null/metadata/properties dan nilai int/long/float/double/boolean/string/bytes, seq, uuid, body; field tak dikenal dilewati; nilai DataSet/Template dilewati). `SparkplugEdgeNode` menerbitkan NBIRTH (dengan `bdSeq` + `Node Control/Rebirth`), DBIRTH, NDATA, DDATA, DDEATH dengan `seq` 0–255 yang berputar, alias opsional, last will NDEATH, dan menjawab permintaan rebirth. `SparkplugHostDriver : IScadaDriver` mengubah birth/data/death menjadi `TagValue` (resolusi alias, pencocokan `bdSeq`, deteksi celah seq dengan permintaan rebirth NCMD, death → kualitas Bad, penulisan → NCMD/DCMD). Alamat: `group/edge#metric` atau `group/edge/device#metric`. `SparkplugPayload` JSON tetap tersedia.
 - **DNP3 (cakupan codec)**: CRC-16/DNP, frame link FT3 dengan CRC per blok 16 byte, segmentasi/penyusunan ulang transport, header aplikasi serta objek g1v1/v2, g2v1/v2, g20, g30v1–6, g32v1–7 (qualifier 0x00/01/06/07/08/17/28); `Dnp3ApduBuilder` (integrity poll, respons) dan `Dnp3MasterCodec` (sinkronisasi ulang stream). Secure authentication, transfer file dan logika outstation berada di luar cakupan.
-- **OPC UA**: `NodeId`, `StatusCode`, `DataValue`, `IOpcUaClient` (browse/read/write/subscribe), `SimulatedOpcUaClient`, `OpcUaDriver`. Stack biner OPC UA lengkap berada di luar cakupan — hubungkan SDK sungguhan dengan mengimplementasikan `IOpcUaClient` (adapter).
+- **OPC UA (biner UA TCP native)**: `OpcUaTcpClient : IOpcUaClient` mengimplementasikan Hello/Acknowledge, OpenSecureChannel (issue + renew), CreateSession/ActivateSession (anonim), Read (atribut apa pun), Write, Browse + BrowseNext, GetEndpoints, CreateSubscription/CreateMonitoredItems/DeleteMonitoredItems dengan loop Publish yang mengirim DataChangeNotification, CloseSession dan CloseSecureChannel. Chunking pesan saat kirim (chunk 'C' + 'F' final) dan perakitan ulang saat terima dengan batas buffer/pesan/chunk hasil negosiasi, nomor urut, request handle, ServiceFault → `OpcUaServiceException`. `UaBinaryWriter`/`UaBinaryReader` meng-encode semua tipe bawaan (Boolean … Double, String, DateTime, Guid, ByteString, NodeId dalam bentuk two-byte/four-byte/numeric/string/guid/opaque, ExpandedNodeId, StatusCode, QualifiedName, LocalizedText, ExtensionObject, Variant termasuk array (multi-dimensi), DataValue dengan mask, DiagnosticInfo dilewati). `OpcUaTcpServer` melayani `OpcUaAddressSpace` (Root/Objects/Types/Views, Server.NamespaceArray, ServerStatus.CurrentTime, folder/objek/variabel Anda dengan penulisan yang mengonversi tipe) dengan layanan, sesi, continuation point dan subscription yang sama (sampling, keep-alive, lifetime). `OpcUaTagBridge` mengekspos `TagDatabase` (mis. tag `SimulatedOilfieldDriver`) sebagai variabel `ns=<n>;s=<tag>` dan meneruskan penulisan klien ke scanner. `SimulatedOpcUaClient` dan `OpcUaDriver` tidak berubah.
+  - **Cakupan / batasan:** hanya SecurityPolicy **None** dan MessageSecurityMode **None** (tanpa signing/enkripsi, tanpa sertifikat, tanpa identitas user-name/X.509), tanpa Republish/antrean retransmisi, tanpa filter event/agregat (setiap perubahan data dilaporkan), tanpa pemanggilan method atau history. Gunakan di jaringan tepercaya atau di balik VPN; hubungkan SDK lengkap melalui `IOpcUaClient` bila security policy diperlukan.
 - **Alarm**: state ISA-18.2 Normal / Active-Unacked / Active-Acked / RTN-Unacked / Shelved, prioritas, histeresis, acknowledge, shelve/unshelve dengan kedaluwarsa, jurnal, serta `AlarmRaisedEvent`/`AlarmClearedEvent`/`AlarmAcknowledgedEvent`/`AlarmShelvedEvent` di `EventBus`
 - **Scanner**: mengelompokkan tag per driver dan laju scan, `ScanOnceAsync` (deterministik) atau `Start()` di latar belakang, statistik, penulisan dengan penskalaan balik
 - **Simulasi**: `SimulatedOilfieldDriver` — sumur (WHP, WHT, choke, minyak/gas/air, arus/frekuensi/PIP/suhu motor/getaran/kW ESP), manifold, separator, kompresor, flare, profil tekanan pipa ekspor, total lapangan; noise, decline, kenaikan water cut, suhu harian, gangguan acak dan fault yang dapat diinjeksi (`EspDegradation`, `PipelineLeak`, `CompressorTrip`, `SeparatorHighLevel`, `WellSlugging`)
@@ -51,6 +53,41 @@ foreach (var a in alarms.ActiveAlarms) Console.WriteLine(a);
 await scanner.WriteAsync("WELL-02.CHOKE_SP", 40);   // penulisan set-point melalui driver
 ```
 
+### Klien ↔ server OPC UA melalui loopback
+
+```csharp
+using OilGas.SCADA.OpcUa;
+
+var tags = new TagDatabase();
+tags.AddRange(sim.CreateTags());                                // mis. simulasi lapangan minyak di atas
+var space = new OpcUaAddressSpace();
+using var bridge = new OpcUaTagBridge(space, tags, (tag, v) => scanner.WriteAsync(tag, v));
+await using var server = new OpcUaTcpServer(space);
+server.Start(IPAddress.Loopback, 4840);                         // opc.tcp://127.0.0.1:4840/OilGas
+
+await using var ua = new OpcUaTcpClient(server.EndpointUrl);
+await ua.ConnectAsync();
+var whp = await ua.ReadAsync(bridge.NodeIdFor("WELL-01.WHP"));
+foreach (var n in await ua.BrowseAsync(bridge.RootFolder)) Console.WriteLine(n.BrowseName);
+await using var item = await ua.SubscribeAsync(bridge.NodeIdFor("WELL-01.WHP"), TimeSpan.FromMilliseconds(250),
+    (id, dv) => Console.WriteLine($"{id} = {dv.Value}"));
+```
+
+### Edge node Sparkplug B → host driver
+
+```csharp
+using OilGas.SCADA.Mqtt;
+
+await using var host = new SparkplugHostDriver("SPB", new MqttClientOptions { Port = brokerPort }, "Field");
+host.Subscribe("Field/Edge1/Well01#WHP", v => Console.WriteLine(v));
+await host.ConnectAsync();
+
+await using var edge = new SparkplugEdgeNode(new MqttClientOptions { Port = brokerPort }, "Field", "Edge1") { UseAliases = true };
+await edge.ConnectAsync([SparkplugBMetric.Create("CabinetTemp", 31.5)]);          // NBIRTH (seq 0, bdSeq)
+await edge.PublishDeviceBirthAsync("Well01", [SparkplugBMetric.Create("WHP", 1450.0)]);
+await edge.PublishDeviceDataAsync("Well01", [SparkplugBMetric.Create("WHP", 1500.0)]);
+```
+
 ## API utama
 
 | Tipe | Anggota utama |
@@ -64,6 +101,12 @@ await scanner.WriteAsync("WELL-02.CHOKE_SP", 40);   // penulisan set-point melal
 | `ModbusRtuCodec` | `Crc16`, `Encode`, `TryDecode`, `ExpectedResponseLength` |
 | `MqttClient`, `MqttBroker` | `ConnectAsync`, `PublishAsync`, `SubscribeAsync`, `PingAsync`, `MessageReceived`; `Start`, `PublishAsync`, `MessagePublished` |
 | `SparkplugTopic`, `SparkplugPayload` | `ToString()`, `Parse`, `Encode`, `Decode` |
+| `SparkplugBPayload`, `SparkplugBMetric` | `Encode()`, `Decode(span)`, `Metrics`, `Seq`, `Timestamp`, `SparkplugBMetric.Create`, `AsDouble()` |
+| `SparkplugEdgeNode` | `ConnectAsync(nodeMetrics)`, `PublishDeviceBirthAsync`, `PublishNodeDataAsync`, `PublishDeviceDataAsync`, `PublishDeviceDeathAsync`, `RebirthAsync`, `CommandReceived`, `BdSeq`, `Seq` |
+| `SparkplugHostDriver` | `Address(group, edge, device, metric)`, `ReadAsync`, `WriteAsync` (NCMD/DCMD), `RequestRebirthAsync`, `SequenceGaps`, `IsNodeOnline`, `PayloadReceived` |
+| `OpcUaTcpClient` | `ConnectAsync`, `GetEndpointsAsync`, `ReadAsync`, `ReadAttributesAsync`, `WriteManyAsync`, `BrowseReferencesAsync`, `SubscribeAsync`, `DisconnectAsync` |
+| `OpcUaTcpServer`, `OpcUaAddressSpace`, `OpcUaTagBridge` | `Start(ip, port)`, `EndpointUrl`; `RegisterNamespace`, `AddFolder`, `AddObject`, `AddVariable`, `SetValue`, `VariableWritten`; `NodeIdFor(tag)`, `Refresh()` |
+| `UaBinaryWriter` / `UaBinaryReader` | `WriteNodeId`/`ReadNodeId`, `WriteVariant`/`ReadVariant`, `WriteDataValue`/`ReadDataValue`, ... |
 | `Dnp3LinkFrame`, `Dnp3Parser`, `Dnp3ApduBuilder`, `Dnp3MasterCodec` | `Encode`, `TryDecode`, `Parse`, `IntegrityPoll`, `Receive` |
 | `IOpcUaClient`, `SimulatedOpcUaClient`, `OpcUaDriver` | `BrowseAsync`, `ReadAsync`, `WriteAsync`, `Subscribe`, `AddVariable` |
 | `SimulatedOilfieldDriver` | `CreateTags`, `Advance`, `InjectFault`, `ClearFaults`, `GetValue`, `Snapshot`, `AutoAdvance`, `SimulationTime` |

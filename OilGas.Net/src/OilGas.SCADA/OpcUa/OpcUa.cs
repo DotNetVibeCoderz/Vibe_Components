@@ -15,8 +15,24 @@ public readonly record struct NodeId(ushort NamespaceIndex, NodeIdType IdType, s
     public static NodeId Numeric(ushort ns, uint id) => new(ns, NodeIdType.Numeric, id.ToString(CultureInfo.InvariantCulture));
     public static NodeId String(ushort ns, string id) => new(ns, NodeIdType.String, id);
 
+    /// <summary>GUID NodeId (identifier stored in canonical lower-case "D" format).</summary>
+    public static NodeId FromGuid(ushort ns, Guid id) => new(ns, NodeIdType.Guid, id.ToString("D"));
+    /// <summary>Opaque (ByteString) NodeId (identifier stored as Base64).</summary>
+    public static NodeId FromOpaque(ushort ns, byte[] id) => new(ns, NodeIdType.Opaque, Convert.ToBase64String(id));
+
     /// <summary>Objects folder (i=85).</summary>
     public static NodeId ObjectsFolder => Numeric(0, 85);
+    /// <summary>The null NodeId (ns=0;i=0).</summary>
+    public static NodeId Null => Numeric(0, 0);
+
+    /// <summary>True for ns=0;i=0, an empty string/opaque identifier or the default struct.</summary>
+    public bool IsNull => NamespaceIndex == 0 && (string.IsNullOrEmpty(Identifier) || (IdType == NodeIdType.Numeric && Identifier == "0")
+        || (IdType == NodeIdType.Guid && System.Guid.TryParse(Identifier, out var g) && g == System.Guid.Empty));
+
+    /// <summary>Numeric identifier value (throws for non-numeric NodeIds).</summary>
+    public uint NumericId => IdType == NodeIdType.Numeric
+        ? (string.IsNullOrEmpty(Identifier) ? 0u : uint.Parse(Identifier, NumberStyles.None, CultureInfo.InvariantCulture))
+        : throw new InvalidOperationException($"NodeId {this} is not numeric.");
 
     public static NodeId Parse(string text)
     {
@@ -39,7 +55,12 @@ public readonly record struct NodeId(ushort NamespaceIndex, NodeIdType IdType, s
             _ => throw new FormatException($"Invalid NodeId type in '{text}'."),
         };
         var id = s[2..].ToString();
-        if (type == NodeIdType.Numeric && !uint.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out _)) throw new FormatException($"Invalid numeric NodeId '{text}'.");
+        if (type == NodeIdType.Numeric)
+        {
+            if (!uint.TryParse(id, NumberStyles.None, CultureInfo.InvariantCulture, out var num)) throw new FormatException($"Invalid numeric NodeId '{text}'.");
+            id = num.ToString(CultureInfo.InvariantCulture); // canonical (no leading zeros) so binary round trips compare equal
+        }
+        else if (type == NodeIdType.Guid && System.Guid.TryParse(id, out var guid)) id = guid.ToString("D");
         return new NodeId(ns, type, id);
     }
 
@@ -65,6 +86,37 @@ public readonly record struct StatusCode(uint Code)
     public static readonly StatusCode BadNodeIdUnknown = new(0x80340000);
     public static readonly StatusCode BadNotWritable = new(0x803B0000);
     public static readonly StatusCode BadNotConnected = new(0x808A0000);
+    public static readonly StatusCode BadUnexpectedError = new(0x80010000);
+    public static readonly StatusCode BadInternalError = new(0x80020000);
+    public static readonly StatusCode BadCommunicationError = new(0x80050000);
+    public static readonly StatusCode BadDecodingError = new(0x80070000);
+    public static readonly StatusCode BadEncodingLimitsExceeded = new(0x80080000);
+    public static readonly StatusCode BadTimeout = new(0x800A0000);
+    public static readonly StatusCode BadServiceUnsupported = new(0x800B0000);
+    public static readonly StatusCode BadNothingToDo = new(0x800F0000);
+    public static readonly StatusCode BadTooManyOperations = new(0x80100000);
+    public static readonly StatusCode BadIdentityTokenInvalid = new(0x80200000);
+    public static readonly StatusCode BadSecureChannelIdInvalid = new(0x80220000);
+    public static readonly StatusCode BadSessionIdInvalid = new(0x80250000);
+    public static readonly StatusCode BadSessionClosed = new(0x80260000);
+    public static readonly StatusCode BadSessionNotActivated = new(0x80270000);
+    public static readonly StatusCode BadSubscriptionIdInvalid = new(0x80280000);
+    public static readonly StatusCode BadAttributeIdInvalid = new(0x80350000);
+    public static readonly StatusCode BadIndexRangeInvalid = new(0x80360000);
+    public static readonly StatusCode BadMonitoredItemIdInvalid = new(0x80420000);
+    public static readonly StatusCode BadContinuationPointInvalid = new(0x804A0000);
+    public static readonly StatusCode BadSecurityModeRejected = new(0x80540000);
+    public static readonly StatusCode BadSecurityPolicyRejected = new(0x80550000);
+    public static readonly StatusCode BadTypeMismatch = new(0x80740000);
+    public static readonly StatusCode BadTooManyPublishRequests = new(0x80780000);
+    public static readonly StatusCode BadNoSubscription = new(0x80790000);
+    public static readonly StatusCode BadTcpMessageTypeInvalid = new(0x807E0000);
+    public static readonly StatusCode BadTcpMessageTooLarge = new(0x80800000);
+    public static readonly StatusCode BadRequestTooLarge = new(0x80B80000);
+    public static readonly StatusCode BadResponseTooLarge = new(0x80B90000);
+
+    /// <summary>Map a SCADA quality to the generic Good/Uncertain/Bad code.</summary>
+    public static StatusCode FromQuality(Quality q) => q switch { Quality.Good => Good, Quality.Uncertain => Uncertain, _ => Bad };
 
     public bool IsGood => (Code & 0xC0000000) == 0;
     public bool IsUncertain => (Code & 0xC0000000) == 0x40000000;
@@ -97,15 +149,16 @@ public sealed record DataValue(object? Value, StatusCode Status, DateTime Source
     };
 }
 
-public enum NodeClass : byte { Object = 1, Variable = 2, Method = 4 }
+/// <summary>OPC UA node class (values per IEC 62541-3; the full set is accepted when decoding).</summary>
+public enum NodeClass : byte { Object = 1, Variable = 2, Method = 4, ObjectType = 8, VariableType = 16, ReferenceType = 32, DataType = 64, View = 128 }
 
 /// <summary>A browse result entry.</summary>
 public sealed record BrowseNode(NodeId NodeId, string BrowseName, string DisplayName, NodeClass NodeClass, string? EngineeringUnit = null);
 
 /// <summary>
-/// Minimal OPC UA client abstraction (Read/Write/Browse/Subscribe). A full OPC UA binary stack
-/// (secure channel, sessions, certificates) is out of scope for OilGas.SCADA; integrate a real server by
-/// implementing this interface over an OPC UA SDK (adapter), or use <see cref="SimulatedOpcUaClient"/> for demos/tests.
+/// Minimal OPC UA client abstraction (Read/Write/Browse/Subscribe). Implemented natively over UA TCP binary
+/// (SecurityPolicy None) by <see cref="OpcUaTcpClient"/>, in memory by <see cref="SimulatedOpcUaClient"/>, or by an
+/// adapter over a third-party OPC UA SDK when signed/encrypted channels are required.
 /// </summary>
 public interface IOpcUaClient : IAsyncDisposable
 {

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Math\OilGas.Math.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Reservoir\OilGas.Reservoir.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Process\OilGas.Process.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.CFD\OilGas.CFD.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Geology\OilGas.Geology.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Interop.Formats\OilGas.Interop.Formats.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="Fixtures\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

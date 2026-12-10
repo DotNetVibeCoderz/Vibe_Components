@@ -216,6 +216,13 @@ public sealed class MqttClient : IAsyncDisposable
         await CloseAsync().ConfigureAwait(false);
     }
 
+    /// <summary>Close the socket without sending DISCONNECT (the broker then publishes the last will).</summary>
+    internal async ValueTask AbortAsyncInternal()
+    {
+        IsConnected = false;
+        await CloseAsync().ConfigureAwait(false);
+    }
+
     private async ValueTask CloseAsync()
     {
         _cts?.Cancel();

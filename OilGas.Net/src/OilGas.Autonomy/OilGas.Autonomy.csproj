@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Autonomy</RootNamespace>
+    <Description>OilGas.Net autonomy: AI agents that run the digital twin. Safety envelopes and action guards with audit log, an RL environment over the live demo oilfield, RLNet DQN choke/ESP optimisation, a Nelder-Mead set-point optimiser, an LLM operations agent with advisory/supervised/autonomous modes and a supervisory autonomous controller.</Description>
+    <PackageTags>$(PackageTags);autonomy;reinforcement-learning;rl;dqn;esp;choke;optimization;llm-agent;safety-envelope</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+    <ProjectReference Include="..\OilGas.SCADA\OilGas.SCADA.csproj" />
+    <ProjectReference Include="..\OilGas.Historian\OilGas.Historian.csproj" />
+    <ProjectReference Include="..\OilGas.AssetManagement\OilGas.AssetManagement.csproj" />
+    <ProjectReference Include="..\OilGas.AI\OilGas.AI.csproj" />
+    <ProjectReference Include="..\OilGas.DigitalTwin\OilGas.DigitalTwin.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Gravicode.RLNet" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OilGas.Autonomy.Tests" />
+  </ItemGroup>
+</Project>

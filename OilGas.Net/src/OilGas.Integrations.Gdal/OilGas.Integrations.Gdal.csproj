@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Integrations.Gdal</RootNamespace>
+    <Description>OilGas.Net bridge to GDAL.Net: read bathymetry/DEM rasters (GeoTIFF and 200+ formats) into OilGas.Geology SurfaceGrid and Scene3D surfaces, and write SurfaceGrid to GeoTIFF.</Description>
+    <PackageTags>$(PackageTags);integration;gdal;raster;geotiff;bathymetry</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OilGas.Geology/OilGas.Geology.csproj" />
+    <ProjectReference Include="../OilGas.Visualization/OilGas.Visualization.csproj" />
+    <PackageReference Include="Gravicode.GDAL.Net" />
+  </ItemGroup>
+</Project>

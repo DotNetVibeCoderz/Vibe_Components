@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Integrations.Cesium</RootNamespace>
+    <Description>OilGas.Net bridge to Cesium.Net: build CesiumJS scenes (wells, pipelines, platforms, leases and subsurface well trajectories) from OilGas.GIS projects and OilGas.Drilling surveys.</Description>
+    <PackageTags>$(PackageTags);integration;cesium;3d;globe</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OilGas.GIS/OilGas.GIS.csproj" />
+    <ProjectReference Include="../OilGas.Drilling/OilGas.Drilling.csproj" />
+    <PackageReference Include="Cesium.Net" />
+  </ItemGroup>
+</Project>

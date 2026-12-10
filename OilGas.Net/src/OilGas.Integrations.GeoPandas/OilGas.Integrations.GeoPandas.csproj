@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Integrations.GeoPandas</RootNamespace>
+    <Description>OilGas.Net bridge to GeoPandas.Net: convert OilGas.GIS GeoProject/FeatureLayer to GeoDataFrame and back, with EPSG:4326 and UTM coordinate reference systems.</Description>
+    <PackageTags>$(PackageTags);integration;geopandas;gis</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OilGas.GIS/OilGas.GIS.csproj" />
+    <PackageReference Include="GeoPandas.Net" />
+  </ItemGroup>
+</Project>

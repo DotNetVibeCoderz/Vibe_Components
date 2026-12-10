@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>OilGas.Hpc.Worker</AssemblyName>
+    <RootNamespace>OilGas.Hpc.Worker</RootNamespace>
+    <Description>OilGas.Net HPC cluster worker: connects to an OilGas.Hpc ClusterCoordinator and executes jobs (volumetrics-mc, reservoir-sim, poisson-subdomain, echo).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OilGas.Hpc\OilGas.Hpc.csproj" />
+  </ItemGroup>
+</Project>

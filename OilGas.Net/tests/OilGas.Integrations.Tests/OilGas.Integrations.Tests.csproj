@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/OilGas.Integrations.GeoPandas/OilGas.Integrations.GeoPandas.csproj" />
+    <ProjectReference Include="../../src/OilGas.Integrations.Cesium/OilGas.Integrations.Cesium.csproj" />
+    <ProjectReference Include="../../src/OilGas.Integrations.IoTCom/OilGas.Integrations.IoTCom.csproj" />
+    <ProjectReference Include="../../src/OilGas.Integrations.Gdal/OilGas.Integrations.Gdal.csproj" />
+    <ProjectReference Include="../../src/OilGas.Integrations.Science/OilGas.Integrations.Science.csproj" />
+    <ProjectReference Include="../../src/OilGas.Integrations.HuggingFace/OilGas.Integrations.HuggingFace.csproj" />
+  </ItemGroup>
+</Project>

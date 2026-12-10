@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Interop.Formats</RootNamespace>
+    <Description>OilGas.Net file-format interoperability: Eclipse/OPM Flow deck parser and writer with conversion to the black-oil simulator, DWSIM flowsheet (.dwxml/.dwxmz) import/export to OilGas.Process, and OpenFOAM case export (icoFoam lid-driven cavity, laplacianFoam Darcy pressure).</Description>
+    <PackageTags>$(PackageTags);eclipse;opm;flow;dwsim;openfoam;interop</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+    <ProjectReference Include="..\OilGas.Reservoir\OilGas.Reservoir.csproj" />
+    <ProjectReference Include="..\OilGas.Process\OilGas.Process.csproj" />
+    <ProjectReference Include="..\OilGas.CFD\OilGas.CFD.csproj" />
+  </ItemGroup>
+</Project>

@@ -18,5 +18,17 @@
     <PackageVersion Include="ThreeNet" Version="0.12.3" />
     <PackageVersion Include="Svg.Controls.Skia.Avalonia" Version="12.0.0.17" />
     <PackageVersion Include="ThreeNet.Avalonia" Version="0.12.3" />
+    <!-- Phase 4: DotNetVibeCoderz ecosystem integrations, RL and mobile -->
+    <PackageVersion Include="Gravicode.RLNet" Version="0.3.0" />
+    <PackageVersion Include="GeoPandas.Net" Version="0.5.0" />
+    <PackageVersion Include="Cesium.Net" Version="1.0.0" />
+    <PackageVersion Include="IoTCom.Net.Core" Version="0.30.0-preview.1" />
+    <PackageVersion Include="IoTCom.Net.Protocols.Modbus" Version="0.30.0-preview.1" />
+    <PackageVersion Include="IoTCom.Net.Adapters.Mqtt" Version="0.30.0-preview.1" />
+    <PackageVersion Include="Gravicode.GDAL.Net" Version="1.0.1" />
+    <PackageVersion Include="Gravicode.Science.GraviFrame" Version="2.5.0" />
+    <PackageVersion Include="Gravicode.Science.GraviNum" Version="2.5.0" />
+    <PackageVersion Include="Gravicode.HFNet.GraviTransformers" Version="0.12.0" />
+    <PackageVersion Include="Microsoft.Maui.Controls" Version="10.0.130" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,118 @@
+-- SPE1-like water-oil deck (10 x 10 x 3), FIELD units.
+-- Derived from the SPE1 comparative problem geometry (Odeh 1981) but with dead oil and water injection
+-- so it fits the two-phase IMPES simulator.  Used by OilGas.Interop.Tests.
+RUNSPEC
+TITLE
+SPE1 WATER-OIL VARIANT
+
+DIMENS
+   10 10 3 /
+
+OIL
+WATER
+
+FIELD
+
+TABDIMS
+ 1 1 20 20 /
+WELLDIMS
+ 2 3 1 2 /
+EQLDIMS
+ 1 /
+
+START
+  1 'JAN' 2015 /
+
+UNIFOUT
+
+GRID
+INIT
+DX
+-- every cell 1000 ft
+   300*1000 /
+DY
+   300*1000 /
+DZ
+   100*20 100*30 100*50 /
+
+TOPS
+   100*8325 /
+
+INCLUDE
+  'grid_props.inc' /
+
+PROPS
+SWOF
+-- Sw    krw     krow   Pcow
+  0.12   0       1.0    0
+  0.2    0.0017  0.73   0
+  0.3    0.0163  0.46   0
+  0.4    0.0560  0.26   0
+  0.5    0.1330  0.13   0
+  0.6    0.2600  0.05   0
+  0.7    0.4490  0.0084 0
+  0.75   0.5     0      0
+  1.0    0.5     0      0
+/
+
+PVDO
+-- P      Bo      mu
+  400    1.012   1.16
+  1200   1.004   1.164
+  2000   0.996   1.167
+  2800   0.988   1.172
+  3600   0.9802  1.177
+  4400   0.9724  1.181
+  6000   0.9568  1.19
+/
+
+PVTW
+  4017.55  1.038  3.22E-6  0.318  0.0 /
+
+DENSITY
+  53.66  64.49  0.0533 /
+
+ROCK
+  14.7  3E-6 /
+
+SOLUTION
+EQUIL
+-- datum  P      OWC    Pcow  GOC
+   8400   4800   8500   0     8200 /
+
+SUMMARY
+FOPR
+WBHP
+ 'PROD' /
+FPR
+
+SCHEDULE
+RPTRST
+ 'BASIC=2' /
+
+WELSPECS
+ 'PROD' 'G1' 10 10 8400 'OIL' /
+ 'INJ'  'G1' 1  1  8335 'WATER' /
+/
+
+COMPDAT
+ 'PROD' 10 10 3 3 'OPEN' 1* 1* 0.5 /
+ 'INJ'   1  1 1 1 'OPEN' 1* 1* 0.5 /
+/
+
+WCONPROD
+ 'PROD' 'OPEN' 'LRAT' 3* 15000 1* 1000 /
+/
+
+WCONINJE
+ 'INJ' 'WATER' 'OPEN' 'RATE' 15000 1* 10000 /
+/
+
+TSTEP
+ 2*60 2*120 /
+
+DATES
+ 1 'JAN' 2016 /
+/
+
+END

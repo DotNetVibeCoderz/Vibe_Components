@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Hpc</RootNamespace>
+    <Description>HPC cluster runner and distributed simulation: overlapping (two-level) Schwarz domain decomposition for the variable-coefficient pressure equation, a TCP coordinator/worker cluster with length-prefixed JSON messages and job retry, and distributed ensembles (Monte Carlo volumetrics, reservoir simulation sweeps, ES-MDA history matching).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+    <ProjectReference Include="..\OilGas.Reservoir\OilGas.Reservoir.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Integrations.HuggingFace</RootNamespace>
+    <Description>OilGas.Net document RAG over HF.Net GraviTransformers embeddings: index engineering markdown docs and expose a search_engineering_docs tool to the OilGas.AI LLM copilot.</Description>
+    <PackageTags>$(PackageTags);integration;huggingface;embeddings;rag;llm</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OilGas.AI/OilGas.AI.csproj" />
+    <PackageReference Include="Gravicode.HFNet.GraviTransformers" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Math\OilGas.Math.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.SCADA\OilGas.SCADA.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Historian\OilGas.Historian.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.AssetManagement\OilGas.AssetManagement.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.AI\OilGas.AI.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.DigitalTwin\OilGas.DigitalTwin.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Autonomy\OilGas.Autonomy.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

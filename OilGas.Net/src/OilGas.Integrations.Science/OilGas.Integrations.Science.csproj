@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Integrations.Science</RootNamespace>
+    <Description>OilGas.Net bridge to GravicodeScience: export time series, PVT tables, petrophysics results and decline forecasts to GraviFrame DataFrames and back, plus GraviNum array helpers.</Description>
+    <PackageTags>$(PackageTags);integration;dataframe;science</PackageTags>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../OilGas.Core/OilGas.Core.csproj" />
+    <ProjectReference Include="../OilGas.Thermo/OilGas.Thermo.csproj" />
+    <ProjectReference Include="../OilGas.WellLog/OilGas.WellLog.csproj" />
+    <ProjectReference Include="../OilGas.Production/OilGas.Production.csproj" />
+    <PackageReference Include="Gravicode.Science.GraviFrame" />
+    <PackageReference Include="Gravicode.Science.GraviNum" />
+  </ItemGroup>
+</Project>
