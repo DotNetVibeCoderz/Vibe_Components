@@ -32,7 +32,7 @@ public class DwsimTests
         var pump = doc.UnitOperations.Single(u => u.Kind == DwsimUnitKind.Pump);
         Assert.Equal(["MAT-07"], pump.InletIds);
         Assert.Equal(["MAT-11"], pump.OutletIds);
-        Assert.Equal("0.9;0.1", doc.UnitOperations.Single(u => u.Kind == DwsimUnitKind.Splitter).Properties["Ratios"]);
+        Assert.Equal("0.9;0.1;0", doc.UnitOperations.Single(u => u.Kind == DwsimUnitKind.Splitter).Properties["Ratios"]);
     }
 
     [Fact]

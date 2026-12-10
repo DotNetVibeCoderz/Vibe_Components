@@ -27,6 +27,8 @@ public static class EclipseConverter
     {
         var warn = new List<string>(deck.Warnings);
         if (deck.Nx <= 0 || deck.Ny <= 0 || deck.Nz <= 0) throw new EclipseParseException("Deck has no grid dimensions (DIMENS/SPECGRID).");
+        if (!deck.HasOil && (deck.HasWater || deck.HasGas))
+            throw new EclipseParseException($"Deck has no OIL phase ({(deck.HasGas ? "gas" : "")}{(deck.HasGas && deck.HasWater ? "-" : "")}{(deck.HasWater ? "water" : "")}): outside the oil-water converter's scope.");
         if (deck.HasGas) warn.Add("GAS phase present: the converted case is two-phase oil-water; gas is ignored.");
         var f = UnitFactors(deck.Units);
         int nx = deck.Nx, ny = deck.Ny, nz = deck.Nz, n = deck.CellCount;
@@ -72,7 +74,15 @@ public static class EclipseConverter
             var t = deck.PvdoTables[0].OrderBy(r => r.Pressure).ToArray();
             pvt = new BlackOilPvt(t.Select(r => r.Pressure * f.Pressure).ToArray(), t.Select(r => r.Bo).ToArray(), t.Select(r => r.ViscosityCp).ToArray(),
                 bw, cw, muw, pw, rhoO, rhoW);
-            if (deck.PvdoTables.Count > 1) warn.Add("PVDO: several PVT regions present; the first table is used.");
+        }
+        else if (deck.PvtoTables.Count > 0 && deck.PvtoTables[0].Count > 0)
+        {
+            double rsInit = InitialRs(deck, out string rsSource);
+            var t = DeadOilFromPvto(deck.PvtoTables[0], rsInit, out double pb);
+            pvt = new BlackOilPvt(t.Select(r => r.Pressure * f.Pressure).ToArray(), t.Select(r => r.Bo).ToArray(), t.Select(r => r.ViscosityCp).ToArray(),
+                bw, cw, muw, pw, rhoO, rhoW);
+            warn.Add($"PVTO (live oil) approximated as dead oil at the initial Rs = {rsInit:G5} ({rsSource}); bubble point {pb * f.Pressure:F1} psia. " +
+                     "Gas liberation below the bubble point is not modelled.");
         }
         else
         {
@@ -80,6 +90,9 @@ public static class EclipseConverter
             var s = BlackOilPvt.SlightlyCompressible();
             pvt = new BlackOilPvt(s.P, s.Bo, s.MuO, bw, cw, muw, pw, rhoO, rhoW);
         }
+        foreach (var region in new[] { "SATNUM", "PVTNUM", "EQLNUM" })
+            if (deck.GetArray(region) is { } ra && ra.Where(v => !double.IsNaN(v)).Distinct().Count() > 1)
+                warn.Add($"{region} defines several regions; region 1 tables are applied to every cell.");
 
         // relative permeability
         CoreyRelPerm kr;
@@ -100,6 +113,9 @@ public static class EclipseConverter
             if (owc >= bottom || owc <= 0) swInit = kr.Swc;
             else if (owc <= top) { swInit = 1 - kr.Sor; warn.Add("EQUIL: OWC above the reservoir; reservoir initialised at Sw = 1 − Sor."); }
             else { swInit = kr.Swc; warn.Add("EQUIL: OWC inside the reservoir; the simulator uses a uniform initial Sw = Swc (transition zone not modelled)."); }
+            double goc = eq.GocDepth * f.Length;
+            if (deck.HasGas && goc > top && goc < Math.Min(owc, bottom))
+                warn.Add($"EQUIL: gas cap (GOC {goc:F1} ft below the top {top:F1} ft); the gas cap is initialised as oil.");
         }
         else if (deck.GetArray("PRESSURE") is { } pr && pr.Length == n)
         {
@@ -114,14 +130,16 @@ public static class EclipseConverter
             if (sw.Max() - sw.Min() > 1e-6) warn.Add($"SWAT is not uniform; its mean {swInit:F4} is used.");
         }
 
-        var wells = BuildWells(deck, f, grid, warn);
+        var events = new List<WellControlEvent>();
+        var wells = BuildWells(deck, f, grid, warn, events);
         var times = deck.ReportTimesDays.Count > 0 ? deck.ReportTimesDays.ToArray() : null;
         return new ReservoirSimulationCase(grid, rock, pvt, kr, wells, pInit, swInit, datum, times)
         {
             Title = deck.Title,
             StartDate = deck.StartDate ?? new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc),
             SwofTable = swof,
-            Warnings = warn,
+            ControlEvents = events,
+            Warnings = [.. warn.Distinct()],
         };
     }
 
@@ -187,13 +205,14 @@ public static class EclipseConverter
         return new CartesianGrid(dx, dy, dz, top);
     }
 
-    private static List<SimWell> BuildWells(EclipseDeck d, Factors f, CartesianGrid grid, List<string> warn)
+    private static List<SimWell> BuildWells(EclipseDeck d, Factors f, CartesianGrid grid, List<string> warn, List<WellControlEvent> events)
     {
         var wells = new List<SimWell>();
-        double minBhp = 14.7, maxBhp = 100_000;
+        const double minBhp = 14.7, maxBhp = 100_000;
         foreach (var spec in d.Wells)
         {
-            var comps = d.Completions.Where(c => string.Equals(c.Well, spec.Name, StringComparison.OrdinalIgnoreCase) && c.Open).ToList();
+            if (wells.Any(w => Same(w.Name, spec.Name))) continue; // WELSPECS repeated later in the schedule
+            var comps = d.Completions.Where(c => WellMatches(c.Well, spec.Name) && c.Open).ToList();
             if (comps.Count == 0) { warn.Add($"Well {spec.Name} has no open COMPDAT connections; skipped."); continue; }
             int i = (comps[0].I > 0 ? comps[0].I : spec.I) - 1, j = (comps[0].J > 0 ? comps[0].J : spec.J) - 1;
             if (comps.Any(c => (c.I > 0 ? c.I : spec.I) - 1 != i || (c.J > 0 ? c.J : spec.J) - 1 != j))
@@ -204,50 +223,136 @@ public static class EclipseConverter
             double rw = comps[0].WellboreDiameter is { } dia ? dia * f.Length / 2 : 0.25;
             double skin = comps[0].Skin;
 
-            var inj = d.InjectionControls.Where(c => Same(c.Well, spec.Name)).ToList();
-            var prod = d.ProductionControls.Where(c => Same(c.Well, spec.Name)).ToList();
-            if (inj.Count + prod.Count > 1) warn.Add($"Well {spec.Name}: only the first control is applied (later changes are ignored).");
-            if (inj.Count > 0 && (prod.Count == 0 || inj[0].TimeDays <= prod[0].TimeDays))
+            var inj = d.InjectionControls.Where(c => WellMatches(c.Well, spec.Name)).ToList();
+            var prod = d.ProductionControls.Where(c => WellMatches(c.Well, spec.Name)).ToList();
+            if (inj.Count + prod.Count == 0) { warn.Add($"Well {spec.Name} has no WCONPROD/WCONINJE/WCONHIST control; skipped."); continue; }
+            // the well type is that of its first open control (history decks often declare every well with a shut WCONHIST first)
+            var openInj = inj.FirstOrDefault(c => c.Open && (c.Mode == "BHP" || (c.SurfaceRate ?? c.ReservoirRate ?? 0) > 0));
+            var openProd = prod.FirstOrDefault(c => c.Open && (c.Mode == "BHP" || (c.IsHistory ? c.LiquidRate > 0 || c.GasRate > 0 : true)));
+            bool injector = openInj is not null ? openProd is null || openInj.TimeDays <= openProd.TimeDays
+                : inj.Count > 0 && (prod.Count == 0 || inj[0].TimeDays <= prod[0].TimeDays) && openProd is null;
+            if (injector && prod.Count > 0) warn.Add($"Well {spec.Name} switches between injection and production; only its injection controls are used.");
+            if (!injector && inj.Count > 0) warn.Add($"Well {spec.Name} switches between production and injection; only its production controls are used.");
+
+            // (time, control, rate target, bhp) for each record of the chosen type
+            var steps = new List<(double T, SimWellControl Control, double Rate, double Bhp)>();
+            if (injector)
             {
-                var c = inj[0];
-                if (!c.Phase.StartsWith("WAT", StringComparison.Ordinal)) { warn.Add($"Injector {spec.Name} injects {c.Phase}; only water injection is supported, skipped."); continue; }
-                if (!c.Open) { warn.Add($"Injector {spec.Name} is SHUT; skipped."); continue; }
-                double bhp = c.Bhp is { } b ? b * f.Pressure : maxBhp;
-                if (c.Mode == "BHP") wells.Add(new SimWell(spec.Name, SimWellType.WaterInjector, i, j, kTop, kBot, SimWellControl.Bhp, 0, bhp, rw, skin));
-                else
+                if (inj.Any(c => c.Open && !c.Phase.StartsWith("WAT", StringComparison.Ordinal)))
+                { warn.Add($"Injector {spec.Name} injects {inj.First(c => !c.Phase.StartsWith("WAT", StringComparison.Ordinal)).Phase}; only water injection is supported, skipped."); continue; }
+                foreach (var c in inj)
                 {
-                    double rate = (c.SurfaceRate ?? c.ReservoirRate ?? 0) * f.Rate;
+                    double bhp = c.Bhp is { } b && b > 0 ? b * f.Pressure : maxBhp;
+                    if (!c.Open) { steps.Add((c.TimeDays, SimWellControl.Rate, 0, bhp)); continue; }
+                    if (c.Mode == "BHP") { steps.Add((c.TimeDays, SimWellControl.Bhp, 0, bhp)); continue; }
                     if (c.Mode == "RESV") warn.Add($"Injector {spec.Name}: RESV rate taken as surface rate.");
-                    wells.Add(new SimWell(spec.Name, SimWellType.WaterInjector, i, j, kTop, kBot, SimWellControl.Rate, rate, bhp, rw, skin));
+                    if (c.Mode is "GRUP" or "THP") warn.Add($"Injector {spec.Name}: control {c.Mode} not supported; surface rate used.");
+                    steps.Add((c.TimeDays, SimWellControl.Rate, (c.SurfaceRate ?? c.ReservoirRate ?? 0) * f.Rate, bhp));
                 }
             }
-            else if (prod.Count > 0)
+            else
             {
-                var c = prod[0];
-                if (!c.Open) { warn.Add($"Producer {spec.Name} is SHUT; skipped."); continue; }
-                double bhp = c.Bhp is { } b ? b * f.Pressure : minBhp;
-                double? rate = c.Mode switch
+                foreach (var c in prod)
                 {
-                    "LRAT" => c.LiquidRate,
-                    "ORAT" => c.OilRate,
-                    "WRAT" => c.WaterRate,
-                    "RESV" => c.ReservoirRate,
-                    _ => null,
-                };
-                if (c.Mode is "ORAT" or "WRAT" or "RESV") warn.Add($"Producer {spec.Name}: {c.Mode} target applied as a liquid-rate target.");
-                if (c.Mode is "BHP" || rate is null)
-                {
-                    if (c.Mode is not "BHP") warn.Add($"Producer {spec.Name}: control {c.Mode} not supported; BHP control used.");
-                    wells.Add(new SimWell(spec.Name, SimWellType.Producer, i, j, kTop, kBot, SimWellControl.Bhp, 0, bhp, rw, skin));
+                    double bhp = c.Bhp is { } b && b > 0 ? b * f.Pressure : minBhp;
+                    if (!c.Open) { steps.Add((c.TimeDays, SimWellControl.Rate, 0, bhp)); continue; }
+                    double? rate = c.IsHistory ? c.LiquidRate : c.Mode switch
+                    {
+                        "LRAT" => c.LiquidRate,
+                        "ORAT" => c.OilRate,
+                        "WRAT" => c.WaterRate,
+                        "RESV" => c.ReservoirRate,
+                        _ => null,
+                    };
+                    if (c.IsHistory) warn.Add($"Producer {spec.Name}: WCONHIST observed oil + water rate applied as a liquid-rate target.");
+                    else if (c.Mode is "ORAT" or "WRAT" or "RESV") warn.Add($"Producer {spec.Name}: {c.Mode} target applied as a liquid-rate target.");
+                    if (c.Mode is "BHP" || rate is null)
+                    {
+                        if (c.Mode is not "BHP") warn.Add($"Producer {spec.Name}: control {c.Mode} not supported; BHP control used.");
+                        steps.Add((c.TimeDays, SimWellControl.Bhp, 0, bhp));
+                    }
+                    else steps.Add((c.TimeDays, SimWellControl.Rate, rate.Value * f.Rate, bhp));
                 }
-                else wells.Add(new SimWell(spec.Name, SimWellType.Producer, i, j, kTop, kBot, SimWellControl.Rate, rate.Value * f.Rate, bhp, rw, skin));
             }
-            else warn.Add($"Well {spec.Name} has no WCONPROD/WCONINJE control; skipped.");
+            steps = [.. steps.OrderBy(x => x.T)];
+            // the control in force at t = 0 is the last record before the first report step; a well opened later starts shut
+            int first = steps.FindLastIndex(x => x.T <= 1e-9);
+            var init = first >= 0 ? steps[first] : (T: 0.0, Control: SimWellControl.Rate, Rate: 0.0, Bhp: steps[0].Bhp);
+            var type = injector ? SimWellType.WaterInjector : SimWellType.Producer;
+            wells.Add(new SimWell(spec.Name, type, i, j, kTop, kBot, init.Control, init.Rate, init.Bhp, rw, skin));
+            var last = init;
+            foreach (var st in steps.Skip(first + 1))
+            {
+                if (Math.Abs(st.Bhp - init.Bhp) > 1e-6 && st.Control == SimWellControl.Rate)
+                    warn.Add($"Well {spec.Name}: BHP limit changes over the schedule; the initial limit {init.Bhp:F1} psia is kept.");
+                if (st.Control == last.Control && Math.Abs((st.Control == SimWellControl.Rate ? st.Rate - last.Rate : st.Bhp - last.Bhp)) < 1e-9) continue;
+                events.Add(new WellControlEvent(st.T, spec.Name, st.Control, st.Control == SimWellControl.Rate ? st.Rate : st.Bhp));
+                last = st;
+            }
         }
         return wells;
     }
 
+    /// <summary>Initial solution GOR: RSVD at the datum depth, else the saturated Rs at the datum pressure (deck units).</summary>
+    private static double InitialRs(EclipseDeck d, out string source)
+    {
+        var eq = d.Equil;
+        if (d.RsvdTables.Count > 0 && d.RsvdTables[0].Count > 0)
+        {
+            var t = d.RsvdTables[0].OrderBy(r => r.Depth).ToArray();
+            double z = eq?.DatumDepth ?? t[0].Depth;
+            source = "RSVD at the datum depth";
+            return Interp(t.Select(r => r.Depth).ToArray(), t.Select(r => r.Value).ToArray(), z);
+        }
+        var sat = d.PvtoTables[0].OrderBy(r => r.Rs).ToArray();
+        double p = eq?.DatumPressure ?? sat[^1].Rows[0].Pressure;
+        source = "saturated Rs at the datum pressure";
+        return Interp(sat.Select(r => r.Rows[0].Pressure).ToArray(), sat.Select(r => r.Rs).ToArray(), p);
+    }
+
+    /// <summary>
+    /// Dead-oil (PVDO-like) table for a live oil kept at constant <paramref name="rs"/>: the bubble point, Bo and viscosity are
+    /// interpolated on the saturated curve, the undersaturated branch takes the shape (relative Bo and μ versus p − Pb) of the nearest
+    /// PVTO record with undersaturated data, and one point below the bubble point extends the first undersaturated slope.
+    /// </summary>
+    public static List<PvdoRow> DeadOilFromPvto(IReadOnlyList<PvtoRecord> table, double rs, out double bubblePoint)
+    {
+        var recs = table.Where(r => r.Rows.Count > 0).OrderBy(r => r.Rs).ToArray();
+        if (recs.Length == 0) throw new EclipseParseException("PVTO table is empty.");
+        var rsv = recs.Select(r => r.Rs).ToArray();
+        double pb = Interp(rsv, recs.Select(r => r.Rows[0].Pressure).ToArray(), rs);
+        double bob = Interp(rsv, recs.Select(r => r.Rows[0].Bo).ToArray(), rs);
+        double mub = Interp(rsv, recs.Select(r => r.Rows[0].ViscosityCp).ToArray(), rs);
+        bubblePoint = pb;
+        var under = recs.Where(r => r.Rows.Count >= 2).ToArray();
+        if (under.Length == 0) throw new EclipseParseException("PVTO has no undersaturated data; a dead-oil table cannot be derived.");
+        var reference = under.FirstOrDefault(r => r.Rs >= rs - 1e-12) ?? under[^1];
+        var r0 = reference.Rows[0];
+        var rows = new List<PvdoRow>();
+        double dp1 = reference.Rows[1].Pressure - r0.Pressure;
+        double sB = (reference.Rows[1].Bo / r0.Bo - 1) / dp1, sMu = (reference.Rows[1].ViscosityCp / r0.ViscosityCp - 1) / dp1;
+        double pLow = Math.Min(recs[0].Rows[0].Pressure, 0.1 * pb);
+        if (pLow < pb - 1e-9)
+            rows.Add(new PvdoRow(pLow, bob * Math.Max(1 + sB * (pLow - pb), 0.5), mub * Math.Max(1 + sMu * (pLow - pb), 0.2)));
+        rows.Add(new PvdoRow(pb, bob, mub));
+        foreach (var x in reference.Rows.Skip(1))
+            rows.Add(new PvdoRow(pb + (x.Pressure - r0.Pressure), bob * x.Bo / r0.Bo, mub * x.ViscosityCp / r0.ViscosityCp));
+        return rows;
+    }
+
+    private static double Interp(double[] x, double[] y, double v)
+    {
+        if (v <= x[0]) return y[0];
+        for (int k = 1; k < x.Length; k++)
+            if (v <= x[k]) return x[k] == x[k - 1] ? y[k] : y[k - 1] + (y[k] - y[k - 1]) * (v - x[k - 1]) / (x[k] - x[k - 1]);
+        return y[^1];
+    }
+
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Eclipse well-name pattern match: exact, or a template ending in '*' (e.g. 'PRODU*').</summary>
+    public static bool WellMatches(string pattern, string wellName) =>
+        pattern.EndsWith('*') ? wellName.StartsWith(pattern[..^1], StringComparison.OrdinalIgnoreCase) : Same(pattern, wellName);
 
     /// <summary>
     /// Build an Eclipse deck (FIELD units, OIL + WATER, dead oil) from a simulator case. Initialisation uses EQUIL when the initial
@@ -307,6 +412,18 @@ public static class EclipseConverter
             else
                 d.ProductionControls.Add(new EclipseProductionControl(w.Name, true, w.Control == SimWellControl.Bhp ? "BHP" : "LRAT", null, null, null,
                     w.Control == SimWellControl.Rate ? w.TargetRateStbPerDay : null, null, w.BhpPsi, 0));
+        }
+        foreach (var e in c.ControlEvents)
+        {
+            var w = c.Wells.FirstOrDefault(x => Same(x.Name, e.Well));
+            if (w is null) continue;
+            bool rate = e.Control == SimWellControl.Rate;
+            if (w.Type == SimWellType.WaterInjector)
+                d.InjectionControls.Add(new EclipseInjectionControl(w.Name, "WATER", true, rate ? "RATE" : "BHP", rate ? e.Target : null, null,
+                    rate ? w.BhpPsi : e.Target, e.TimeDays));
+            else
+                d.ProductionControls.Add(new EclipseProductionControl(w.Name, true, rate ? "LRAT" : "BHP", null, null, null, rate ? e.Target : null, null,
+                    rate ? w.BhpPsi : e.Target, e.TimeDays));
         }
         d.ReportTimesDays.AddRange(c.EffectiveReportTimes);
         return d;

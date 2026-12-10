@@ -195,7 +195,7 @@ public class ExplorationTests
     public void NativeFormatSources_ThrowNotSupported()
     {
         Assert.Throws<NotSupportedException>(() => new OpenVdsVolumeSource("s3://bucket/vol.vds"));
-        Assert.Throws<NotSupportedException>(() => new ZgyVolumeSource("vol.zgy"));
+        Assert.Throws<FileNotFoundException>(() => new ZgyVolumeSource("does-not-exist.zgy")); // ZGY is now read natively
         var mem = new InMemoryVolumeSource(new SeismicVolume(2, 3, 4));
         Assert.Equal(3, mem.CrosslineCount);
     }

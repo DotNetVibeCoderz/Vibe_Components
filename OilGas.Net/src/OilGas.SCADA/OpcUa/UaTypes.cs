@@ -212,6 +212,6 @@ public static class UaIds
     public const uint CreateSubscriptionRequest = 787, CreateSubscriptionResponse = 790;
     public const uint PublishRequest = 826, PublishResponse = 829;
     public const uint DeleteSubscriptionsRequest = 847, DeleteSubscriptionsResponse = 850;
-    public const uint AnonymousIdentityToken = 321, UserNameIdentityToken = 324;
+    public const uint AnonymousIdentityToken = 321, UserNameIdentityToken = 324, X509IdentityToken = 327, IssuedIdentityToken = 940;
     public const uint DataChangeNotification = 811, StatusChangeNotification = 820, EventNotificationList = 916;
 }

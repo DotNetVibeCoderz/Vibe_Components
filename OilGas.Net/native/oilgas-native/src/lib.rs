@@ -15,6 +15,7 @@ pub mod cfd;
 pub mod gpu;
 mod gpu_ffi;
 pub mod kirchhoff;
+pub mod krylov;
 pub mod optimizer;
 pub mod reservoir;
 pub mod seismic;

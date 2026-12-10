@@ -1,0 +1,67 @@
+@page "/"
+@attribute [Authorize(Policy = TwinPolicies.View)]
+@implements IDisposable
+@inject FieldRegistry Registry
+
+<PageTitle>Field overview · TwinHub</PageTitle>
+
+<header class="page-head">
+    <div class="tag"><b>TH-000</b> Field overview · <span class="mono">@Registry.Fields.Count fields · @_running running</span></div>
+    <h1>Field overview</h1>
+    <p>Every hosted field runs its own scan loop, historian, twin, alarm engine and work-order manager. Colour appears only when it
+        means something: amber needs attention, red is a high-priority unacknowledged alarm.</p>
+</header>
+
+<div class="fieldgrid">
+    @foreach (var f in _fields)
+    {
+        <a class="fieldcard health-@f.Health.ToLowerInvariant()" href="@($"fields/{f.Id}")">
+            <div class="fc-head">
+                <span class="lamp @Lamp(f)"></span>
+                <div>
+                    <div class="tag"><b>@f.Id.ToUpperInvariant()</b> @f.Kind · @f.WellCount wells</div>
+                    <h2>@f.Name</h2>
+                </div>
+                <span class="status status-@f.Status.ToLowerInvariant()">@f.Status</span>
+            </div>
+            <div class="fc-vals">
+                <div><span class="k">Oil</span><span class="v">@N(f.OilRate, 0)</span><span class="u">bbl/d</span></div>
+                <div><span class="k">Gas</span><span class="v">@N(f.GasRate, 0)</span><span class="u">Mscf/d</span></div>
+                <div><span class="k">Prod. eff.</span><span class="v">@N(f.ProductionEfficiency, 1)</span><span class="u">%</span></div>
+                <div class="@(f.UnackedAlarms > 0 ? "attn" : "")"><span class="k">Alarms</span><span class="v">@f.ActiveAlarms</span><span class="u">@f.UnackedAlarms unack</span></div>
+            </div>
+            <div class="fc-foot mono">
+                <span>@(f.Time?.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "—") @(f.Kind == "Demo" ? "sim" : "UTC")</span>
+                <span>tick @f.Tick</span>
+                <span>health @f.Health</span>
+            </div>
+            @if (f.LastError is not null && f.Status != "Running")
+            {
+                <div class="fc-err mono">@f.LastError</div>
+            }
+        </a>
+    }
+</div>
+
+@code {
+    private IReadOnlyList<FieldSummaryDto> _fields = [];
+    private int _running;
+    private Timer? _timer;
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        _timer = new Timer(_ => InvokeAsync(() => { Refresh(); StateHasChanged(); }), null, 1000, 1000);
+    }
+
+    private void Refresh()
+    {
+        _fields = [.. Registry.Fields.Select(f => f.GetSummary())];
+        _running = _fields.Count(f => f.Status == "Running");
+    }
+
+    private static string Lamp(FieldSummaryDto f) => f.Status switch { "Running" => f.Health.ToLowerInvariant(), "Starting" => "starting", _ => "offline" };
+    internal static string N(double? v, int d) => v is { } x && double.IsFinite(x) ? x.ToString("N" + d, CultureInfo.InvariantCulture) : "—";
+
+    public void Dispose() => _timer?.Dispose();
+}

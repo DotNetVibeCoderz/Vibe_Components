@@ -1,0 +1,64 @@
+@page "/audit"
+@attribute [Authorize(Policy = TwinPolicies.Engineer)]
+@implements IDisposable
+@inject AuditTrail Audit
+@inject FieldRegistry Registry
+
+<PageTitle>Audit trail · TwinHub</PageTitle>
+
+<header class="page-head">
+    <div class="tag"><b>TH-900</b> Audit trail · <span class="mono">@Audit.Count records</span></div>
+    <h1>Audit trail</h1>
+    <p>Every set-point request (with the guard verdict), alarm acknowledgement and shelve, envelope and autonomy change, work order,
+        fault injection, sign-in and user change — with the user name. Persisted as JSON lines in the data directory.</p>
+</header>
+
+<div class="plate controls">
+    <label>Field
+        <select class="input" @bind="_field" @bind:after="Refresh">
+            <option value="">All</option>
+            @foreach (var f in Registry.Fields) { <option value="@f.Id">@f.Name</option> }
+        </select>
+    </label>
+    <label>Action
+        <select class="input" @bind="_action" @bind:after="Refresh">
+            <option value="">All</option>
+            @foreach (var a in new[] { "setpoint", "alarm", "envelope", "autonomy", "workorder", "fault", "field", "auth", "user", "agent" }) { <option value="@a">@a.*</option> }
+        </select>
+    </label>
+    <label>User <input class="input" @bind="_user" @bind:after="Refresh" placeholder="any" /></label>
+    <span class="mono quiet">auto-refresh 2 s</span>
+</div>
+
+<div class="plate">
+    <table class="data audit">
+        <thead><tr><th>#</th><th>UTC</th><th>Process time</th><th>User</th><th>Role</th><th>Field</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead>
+        <tbody>
+            @foreach (var r in _rows)
+            {
+                <tr class="@(r.Success ? "" : "h-alarm")">
+                    <td>@r.Sequence</td><td>@r.Timestamp.ToString("MM-dd HH:mm:ss", CultureInfo.InvariantCulture)</td>
+                    <td>@r.ProcessTime?.ToString("MM-dd HH:mm:ss", CultureInfo.InvariantCulture)</td>
+                    <td>@r.User</td><td>@r.Role</td><td>@r.FieldId</td><td>@r.Action</td><td>@r.Target</td><td class="detail">@r.Detail</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+    @if (_rows.Count == 0) { <p class="quiet">No matching records.</p> }
+</div>
+
+@code {
+    private string _field = "", _action = "", _user = "";
+    private IReadOnlyList<AuditRecord> _rows = [];
+    private Timer? _timer;
+
+    protected override void OnInitialized()
+    {
+        Refresh();
+        _timer = new Timer(_ => InvokeAsync(() => { Refresh(); StateHasChanged(); }), null, 2000, 2000);
+    }
+
+    private void Refresh() => _rows = Audit.Query(Empty(_field), Empty(_action), Empty(_user), 300);
+    private static string? Empty(string s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+    public void Dispose() => _timer?.Dispose();
+}

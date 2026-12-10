@@ -16,5 +16,6 @@
     <ProjectReference Include="..\..\src\OilGas.Thermo\OilGas.Thermo.csproj" />
     <ProjectReference Include="..\..\src\OilGas.Production\OilGas.Production.csproj" />
     <ProjectReference Include="..\..\src\OilGas.Simulation\OilGas.Simulation.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Interop.Rust\OilGas.Interop.Rust.csproj" />
   </ItemGroup>
 </Project>

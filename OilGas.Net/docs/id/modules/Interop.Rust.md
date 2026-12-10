@@ -13,6 +13,7 @@ fitur cargo opsional `gpu` menambahkan compute shader wgpu (DX12 di Windows, Met
 | `kirchhoff` (OilGas.Native.Seismic) | `og_kirchhoff2d` (migrasi waktu Kirchhoff 2D post-stack, multi-thread) | `NativeSeismic.KirchhoffTime2D` |
 | `cfd` (OilGas.Native.CFD) | `og_poisson2d_sor` (SOR red-black, transmisibilitas harmonik) | `NativeCfd.Poisson2D` |
 | `reservoir` (OilGas.Native.Reservoir) | `og_csr_pcg` (Jacobi-PCG), `og_buckley_leverett_1d` | `NativeReservoir.SolveCsr`, `BuckleyLeverett1D` |
+| `krylov` (OilGas.Native.Reservoir) | `og_csr_bicgstab`, `og_csr_gmres` (CSR tak simetris; prekondisioner 0 tanpa / 1 Jacobi / 2 ILU(0)) | `NativeReservoir.SolveCsrBiCgStab`, `SolveCsrGmres` (+ `ManagedCsrBiCgStab`, `ManagedCsrGmres`) |
 | `optimizer` (OilGas.Native.Optimizer) | `og_nelder_mead` dengan callback C | `NativeOptimizer.NelderMead` (`UnmanagedCallersOnly`) |
 | `gpu` (fitur `gpu`) | `og_gpu_available`, `og_gpu_adapter_name`, `og_gpu_csr_pcg`, `og_gpu_kirchhoff2d` | `NativeGpu`, `NativeReservoir.SolveCsrGpu`, `NativeSeismic.KirchhoffTime2D` |
 
@@ -51,6 +52,37 @@ var stats = NativeReservoir.SolveCsrGpu(a.RowPtr, a.ColIdx, a.Values, b, x, tol:
 Console.WriteLine($"{stats.Backend}: {stats.Iterations} iterasi, residual {stats.Residual:E2}");
 ```
 
+## Solver Krylov tak simetris (Jacobian fully implicit)
+```csharp
+public enum NativePreconditioner { None = 0, Jacobi = 1, Ilu0 = 2 }
+SolverStats NativeReservoir.SolveCsrBiCgStab(ReadOnlySpan<int> rowPtr, ReadOnlySpan<int> colIdx, ReadOnlySpan<double> values,
+    ReadOnlySpan<double> b, Span<double> x, double tol = 1e-10, int maxIter = 1000, NativePreconditioner preconditioner = NativePreconditioner.Ilu0);
+SolverStats NativeReservoir.SolveCsrGmres(..., double tol = 1e-10, int maxIter = 1000, int restart = 30, NativePreconditioner preconditioner = NativePreconditioner.Ilu0);
+```
+- BiCGSTAB berprekondisi kanan (restart saat breakdown dan setiap kali residual sebenarnya tidak mengonfirmasi residual rekursif)
+  dan GMRES(m) ber-restart (Gram-Schmidt termodifikasi, rotasi Givens). ILU(0) difaktorkan sekali per panggilan pada pola A.
+- `SolverStats.Residual` adalah residual relatif **sebenarnya** ‖b − A·x‖/‖b‖; jumlah iterasi tetap dikembalikan walau toleransi
+  tidak tercapai, jadi periksa residualnya. Input CSR yang tidak valid (kolom tidak terurut atau diagonal hilang untuk ILU(0),
+  indeks di luar rentang, panjang salah) melempar `ArgumentException` di kedua jalur.
+- Tanpa library native, implementasi managed yang identik dijalankan (`ManagedCsrBiCgStab` / `ManagedCsrGmres` publik untuk
+  benchmark); uji paritas (`tests/OilGas.Core.Tests/NativeKrylovTests.cs`) menunjukkan jumlah iterasi dan solusi identik hingga 1e-8.
+- OilGas.Simulation tidak boleh mereferensikan assembly ini, sehingga backend ini dipasang ke simulator fully implicit lewat
+  `ILinearSolver` dengan adaptor 10 baris di sisi aplikasi:
+
+```csharp
+public sealed class RustBiCgStabSolver(NativePreconditioner pc = NativePreconditioner.Ilu0) : OilGas.Simulation.ILinearSolver
+{
+    public string Name => NativeEngine.IsAvailable ? "Rust BiCGSTAB" : "Managed BiCGSTAB fallback";
+    public OilGas.Simulation.LinearSolveResult Solve(OilGas.Reservoir.Simulation.CsrMatrix a, ReadOnlySpan<double> b, Span<double> x,
+        double tolerance, int maxIterations)
+    {
+        var s = NativeReservoir.SolveCsrBiCgStab(a.RowPtr, a.ColIdx, a.Values, b, x, tolerance, maxIterations, pc);
+        return new OilGas.Simulation.LinearSolveResult(s.Iterations, s.Residual, s.Residual <= tolerance);
+    }
+}
+var sim = new ThreePhaseBlackOilSimulator(grid, rock, pvt, kr, wells, 4800, 0.12, solver: new RustBiCgStabSolver());
+```
+
 ## Cara pemuatan
 1. `NativeLibrary.SetDllImportResolver` mencari di jalur default, `runtimes/<rid>/native/`, folder aplikasi, dan `OILGAS_NATIVE_PATH`.
 2. `NativeEngine.IsAvailable` melaporkan hasilnya, `NativeEngine.Version` versi library, `LoadError` alasan kegagalan.
@@ -84,6 +116,18 @@ Di GPU diskrit selisihnya jauh lebih besar: kernel Kirchhoff terikat komputasi d
 sedangkan PCG terikat bandwidth memori. PCG GPU butuh lebih banyak iterasi daripada PCG CPU f64 (CG dalam f32 ditambah
 restart refinement), tetapi tetap mencapai toleransi f64.
 `cargo test --release --features gpu -- --ignored --nocapture bench` menjalankan ulang benchmark PCG GPU native.
+
+Solver Krylov (satu thread, Release, sistem 5 titik heterogen n = 99 856, nnz = 498 016, tol 1e-8; mesin sedang sibuk, kasar):
+
+| Solver | Iterasi (keduanya) | Managed | Rust |
+|---|---|---|---|
+| BiCGSTAB + Jacobi | 310 | ± 1,8 dtk | ± 1,25 dtk |
+| BiCGSTAB + ILU(0) | 83 | ± 0,79 dtk | ± 0,66 dtk |
+| GMRES(30) + Jacobi | 539 | ± 3,1 dtk | ± 2,4 dtk |
+| GMRES(30) + ILU(0) | 149 | ± 1,26 dtk | ± 1,07 dtk |
+
+Kernel Krylov terikat bandwidth memori, sehingga jalur Rust hanya ± 1,2–1,4× lebih cepat dari .NET Release (4–6× lebih cepat dari
+build Debug); waktu pada Jacobian FI ada di dokumentasi modul Simulation. Belum ada versi GPU untuk solver ini.
 
 ## Menambah kernel
 1. Tambahkan `#[no_mangle] pub unsafe extern "C" fn og_*` di modul Rust yang sesuai: validasi pointer, bungkus isinya dengan

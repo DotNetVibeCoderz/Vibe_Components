@@ -6,7 +6,7 @@
 
 <p align="center">Made by <b>Gravicode Studios</b>, led by <b>Kang Fadhil</b> · <i>Dibuat oleh Gravicode Studios dipimpin oleh Kang Fadhil</i></p>
 
-<p align="center">34 libraries · Rust native engine with GPU kernels · 41 live Gallery use cases (Blazor + Avalonia) · MAUI field app · XR twin viewer · CLI · templates · 415 tests</p>
+<p align="center">35 libraries · Rust native engine with GPU kernels · 41 live Gallery use cases (Blazor + Avalonia) · TwinHub hosted twin · MAUI field app · OpenXR twin viewer · CLI · templates · 524 tests</p>
 
 ---
 
@@ -36,7 +36,7 @@ pemeliharaan, AI dan digital twin. Komputasi berat berjalan di mesin Rust dengan
 | | [`OilGas.Interop.Rust`](docs/en/modules/Interop.Rust.md) | Rust native engine: EOS, flash, SEG-Y IBM floats, AGC, Poisson SOR, sparse PCG, Nelder-Mead |
 | | [`OilGas.Visualization`](docs/en/modules/Visualization.md) | SVG charts, heatmaps, well-log layouts, seismic wiggle, colormaps, 3D scene model, HTML reports |
 | | [`OilGas.CFD`](docs/en/modules/CFD.md) | Convection-diffusion, heat conduction, Poisson, Navier-Stokes (projection), Darcy flow + streamlines |
-| **Exploration** | [`OilGas.Exploration`](docs/en/modules/Exploration.md) | SEG-Y rev1/rev2 read/write, 3D geometry, SEG-D headers, survey geometry |
+| **Exploration** | [`OilGas.Exploration`](docs/en/modules/Exploration.md) | SEG-Y rev1/rev2 read/write, 3D geometry, SEG-D headers, survey geometry, **ZGY reader/writer** (pure C#), OpenVDS bridge |
 | | [`OilGas.Seismic`](docs/en/modules/Seismic.md) | Wavelets, well tie, FFT filters, AGC, NMO/semblance/Dix, Kirchhoff migration, attributes, horizon tracking |
 | | [`OilGas.Geology`](docs/en/modules/Geology.md) | Surfaces, 3D grids, variograms, kriging, SGS/SIS, structural modelling, volumetrics, GRDECL |
 | **Reservoir** | [`OilGas.WellLog`](docs/en/modules/WellLog.md) | LAS 2.0/3.0, DLIS, petrophysics (Archie, Simandoux, **Indonesia**, Waxman-Smits), net pay |
@@ -49,15 +49,16 @@ pemeliharaan, AI dan digital twin. Komputasi berat berjalan di mesin Rust dengan
 | | [`OilGas.GIS`](docs/en/modules/GIS.md) | Geodesy, UTM (Indonesian zones), datums, GeoJSON/KML, spatial index, pipeline chainage, web tiles |
 | **Downstream** | [`OilGas.Process`](docs/en/modules/Process.md) | Sequential-modular flowsheets with recycle, unit operations, column shortcut, equipment sizing |
 | | [`OilGas.Refinery`](docs/en/modules/Refinery.md) | Crude assays, ADU/VDU/FCC/HCK/reformer/coker, blending, specs, LP crude-slate optimisation |
-| **Digital oilfield** | [`OilGas.SCADA`](docs/en/modules/SCADA.md) | Tags, ISA-18.2 alarms, scanner, Modbus TCP/RTU, MQTT, **Sparkplug B protobuf**, DNP3 codec, **OPC UA binary client + server**, field simulator |
+| **Digital oilfield** | [`OilGas.SCADA`](docs/en/modules/SCADA.md) | Tags, ISA-18.2 alarms, scanner, Modbus TCP/RTU, MQTT, **Sparkplug B protobuf**, DNP3 codec, **OPC UA binary client + server with security** (Basic256Sha256 / Aes256-RsaPss, certificates, user tokens), field simulator |
 | | [`OilGas.Historian`](docs/en/modules/Historian.md) | Swinging-door/deadband compression, Gorilla file storage, aggregates, LTTB, calculated tags |
 | | [`OilGas.AssetManagement`](docs/en/modules/AssetManagement.md) | ISO 14224 registry, work orders, PM, spares (EOQ), RBI, corrosion life, Weibull, KPIs |
 | | [`OilGas.AI`](docs/en/modules/AI.md) | Pure C# ML, forecasting, failure prediction, ROP optimisation, virtual flow meter, **LLM copilot with tools** |
 | | [`OilGas.DigitalTwin`](docs/en/modules/DigitalTwin.md) | Twin graph, live engine, KPIs, anomaly → work order, facility/pipeline/refinery twins, demo oilfield |
 | | [`OilGas.Autonomy`](docs/en/modules/Autonomy.md) | Safety envelope + action guard, RL (RLNet DQN) and optimiser policies driving chokes/ESPs on the twin, LLM operations agent (Advisory / Supervised / Autonomous) |
-| **Simulation & HPC** | [`OilGas.Simulation`](docs/en/modules/Simulation.md) | Fully implicit black-oil (Newton, BiCGSTAB + ILU0), IMPEC compositional (Peng-Robinson flash per cell), wellbore–reservoir coupling with tubing VLP |
+| | [`OilGas.TwinServer`](docs/en/modules/TwinServer.md) | Multi-field twin hosting: per-field scan loops, REST API, SignalR hub, JWT/cookie auth, Viewer/Operator/Engineer/Admin roles, audit trail |
+| **Simulation & HPC** | [`OilGas.Simulation`](docs/en/modules/Simulation.md) | Fully implicit two- and **three-phase** black-oil with dissolved gas, **CPR** preconditioner, IMPEC compositional (Peng-Robinson flash per cell), wellbore–reservoir coupling with tubing VLP |
 | | [`OilGas.Hpc`](docs/en/modules/Hpc.md) | Two-level Schwarz domain decomposition, TCP coordinator/worker cluster with job reassignment, distributed Monte Carlo, ES-MDA history matching |
-| **Interop** | [`OilGas.Interop.Formats`](docs/en/modules/InteropFormats.md) | Eclipse/OPM Flow decks (read, write, run), DWSIM flowsheet XML, OpenFOAM case export |
+| **Interop** | [`OilGas.Interop.Formats`](docs/en/modules/InteropFormats.md) | Eclipse/OPM Flow decks (read, write, run), DWSIM flowsheet XML, OpenFOAM case export — **validated against real OPM, DWSIM and OpenFOAM files** |
 | | [`OilGas.Integrations.*`](docs/en/modules/Integrations.md) | Bridges to the DotNetVibeCoderz ecosystem: GeoPandas.Net, Cesium.Net, IoTCom.Net, GDAL.Net, GravicodeScience, HF.Net |
 
 ## Quick start / Mulai cepat
@@ -111,6 +112,17 @@ dotnet run --project apps/OilGas.Gallery.Desktop
 | ![Compositional](docs/images/gallery-web-compositional.png) **Compositional CO₂ injection**: Peng-Robinson flash per cell | ![Autonomy](docs/images/gallery-web-autonomy.png) **Autonomous optimisation** inside a safety envelope |
 | ![OPC UA](docs/images/gallery-web-opcua.png) **OPC UA** binary server + client on the simulated field | ![HPC](docs/images/gallery-web-hpc.png) **HPC**: two-level Schwarz domain decomposition |
 
+### TwinHub: hosted digital twin
+
+| | |
+|---|---|
+| ![TwinHub overview](docs/images/twinhub-overview.png) | ![TwinHub dashboard (Operator)](docs/images/twinhub-dashboard-operator.png) |
+
+`apps/OilGas.TwinHub` runs several oilfields at once. Each field is either a simulation or wired to Modbus / MQTT / OPC UA.
+It serves a REST API, a SignalR hub and a role-based HMI. Viewers see; Operators acknowledge alarms and write set-points
+inside the safety envelope; Engineers change limits and autonomy; Admins manage users and faults. Every write is audited.
+See [docs/en/TwinHub.md](docs/en/TwinHub.md).
+
 ### Field app (.NET MAUI) and XR twin viewer
 
 | | | |
@@ -121,8 +133,8 @@ dotnet run --project apps/OilGas.Gallery.Desktop
   operator rounds with limits that raise work orders, offline engineering calculators and well trends.
   It runs on Windows (verified) and Android (builds an APK). See [docs/en/FieldApp.md](docs/en/FieldApp.md).
 - **`apps/OilGas.XrViewer`** is a ThreeNet twin viewer with a live KPI/alarm HUD and four scenes. It has a desktop
-  mode (verified) and a stereo rig that detects OpenXR runtimes. ThreeNet 0.12.3 cannot yet submit frames to a
-  headset, so on a headset the viewer shows the stereo pair as a window mirror. See [docs/en/XrViewer.md](docs/en/XrViewer.md).
+  mode (verified) and renders to OpenXR headsets through ThreeNet 0.13.1 `XrSession` (D3D12/Vulkan swapchain;
+  not yet run on a headset). See [docs/en/XrViewer.md](docs/en/XrViewer.md).
 
 The **engineering copilot** (`/copilot`) connects to any OpenAI-compatible endpoint, including Azure OpenAI.
 It calls OilGas.Net models as tools: ESP failure risk, ROP optimisation, permeability from logs and Arps forecasts.
@@ -192,24 +204,25 @@ Requirements: .NET SDK 10 and, optionally, Rust stable (without it, the managed 
 ```bash
 cd native/oilgas-native && cargo test --release --features gpu && cd ../..   # Rust kernels (GPU tests skip without an adapter)
 dotnet build OilGas.Net.slnx
-dotnet test  OilGas.Net.slnx                                     # 415 .NET tests in 12 projects
+dotnet test  OilGas.Net.slnx                                     # 524 .NET tests in 13 projects
 dotnet test tests/OilGas.Fluids.Tests --filter "FullyQualifiedName~Thermo"   # a subset
 ```
 
 | Test project | Covers | Tests |
 |---|---|---|
-| `OilGas.Core.Tests` | Core, Math, Rust interop + GPU parity | 42 |
+| `OilGas.Core.Tests` | Core, Math, Rust interop + GPU + Krylov parity | 61 |
 | `OilGas.Fluids.Tests` | Physics, Thermo, Production, FlowAssurance | 55 |
-| `OilGas.Subsurface.Tests` | WellLog, Exploration, Seismic, Geology | 48 |
+| `OilGas.Subsurface.Tests` | WellLog, Exploration (incl. ZGY), Seismic, Geology | 60 |
 | `OilGas.Engineering.Tests` | Drilling, Reservoir, GIS | 41 |
 | `OilGas.Facilities.Tests` | Process, Refinery, Pipeline, CFD | 40 |
-| `OilGas.Operations.Tests` | SCADA (incl. OPC UA, Sparkplug B), Historian, AssetManagement, AI, DigitalTwin | 67 |
-| `OilGas.Simulation.Tests` | Fully implicit, compositional, wellbore coupling (FI + IMPES) | 11 |
+| `OilGas.Operations.Tests` | SCADA (incl. OPC UA security, Sparkplug B), Historian, AssetManagement, AI, DigitalTwin | 81 |
+| `OilGas.Simulation.Tests` | Fully implicit (2- and 3-phase), CPR, compositional, wellbore coupling | 21 |
 | `OilGas.Hpc.Tests` | Schwarz, cluster (incl. worker failure), distributed MC, ES-MDA | 17 |
 | `OilGas.Autonomy.Tests` | Safety envelope, RL env, controller, LLM operations agent | 19 |
-| `OilGas.Interop.Tests` | Eclipse decks, DWSIM, OpenFOAM | 18 |
+| `OilGas.Interop.Tests` | Eclipse decks, DWSIM, OpenFOAM (incl. real files) | 39 |
 | `OilGas.Integrations.Tests` | GeoPandas, Cesium, IoTCom, GDAL, Science, HuggingFace | 14 |
 | `OilGas.Gallery.Tests` | Every Gallery use case + live field (smoke + sanity) | 43 |
+| `OilGas.TwinServer.Tests` | TwinHub auth/roles, fields, set-points, alarms, audit, hub | 33 |
 
 Releases: pushing a tag `oilgas-net-vX.Y.Z` in the Vibe_Components monorepo builds the Rust engine for five runtimes and publishes every package to NuGet (`.github/workflows/oilgas-net.yml`). Locally, `./build/publish-nuget.ps1` builds the Rust engine and packs all libraries, the CLI tool and the templates
 into `./artifacts`. With `-Push -ApiKeyFile <path>` it publishes them; the API key is read at run time and never

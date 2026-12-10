@@ -4,11 +4,13 @@ namespace OilGas.Interop.Formats.Eclipse;
 
 /// <summary>
 /// Parser for the commonly used Eclipse / OPM Flow keyword subset:
-/// RUNSPEC (TITLE, DIMENS, OIL/WATER/GAS/DISGAS/VAPOIL, FIELD/METRIC/LAB, START),
+/// RUNSPEC (TITLE, DIMENS, OIL/WATER/GAS/DISGAS/VAPOIL, FIELD/METRIC/LAB, START, TABDIMS, EQLDIMS),
 /// GRID/EDIT (DX/DY/DZ/TOPS, DXV/DYV/DZV, SPECGRID/COORD/ZCORN, PERMX/Y/Z, PORO, NTG, ACTNUM, BOX/ENDBOX, EQUALS, MULTIPLY, ADD, COPY),
-/// PROPS (SWOF, PVDO, PVTW, DENSITY, ROCK), SOLUTION (EQUIL, PRESSURE, SWAT) and
-/// SCHEDULE (WELSPECS, COMPDAT, WCONPROD, WCONINJE, TSTEP, DATES). Other keywords are skipped and listed in
-/// <see cref="EclipseDeck.IgnoredKeywords"/>; those that change the physics are also reported in <see cref="EclipseDeck.Warnings"/>.
+/// PROPS (SWOF, SGOF, SOF3, SWFN, SGFN, PVDO, PVTO, PVDG, PVTW, DENSITY, ROCK), REGIONS (SATNUM, PVTNUM, EQLNUM, FIPNUM, ...),
+/// SOLUTION (EQUIL, RSVD, PBVD, PRESSURE, SWAT, SGAS) and SCHEDULE (WELSPECS, COMPDAT, WCONPROD, WCONINJE, WCONHIST, WCONINJH,
+/// TSTEP, DATES). Every keyword met is classified in <see cref="EclipseDeck.KeywordUsage"/>; skipped keywords are listed in
+/// <see cref="EclipseDeck.IgnoredKeywords"/> and those that change the physics (VFP tables, aquifers, faults, end-point scaling,
+/// group controls, ...) are also reported in <see cref="EclipseDeck.Warnings"/>. Unknown keywords never throw.
 /// </summary>
 public static class EclipseDeckParser
 {
@@ -18,14 +20,43 @@ public static class EclipseDeckParser
     [
         "DX", "DY", "DZ", "TOPS", "COORD", "ZCORN", "PERMX", "PERMY", "PERMZ", "PORO", "NTG", "ACTNUM", "PRESSURE", "SWAT", "SGAS",
         "MULTX", "MULTY", "MULTZ", "MULTX-", "MULTY-", "MULTZ-", "PORV", "TRANX", "TRANY", "TRANZ", "SATNUM", "PVTNUM", "EQLNUM",
-        "FIPNUM", "MULTPV", "DXV", "DYV", "DZV",
+        "FIPNUM", "MULTPV", "DXV", "DYV", "DZV", "FLUXNUM", "MULTNUM", "IMBNUM", "ROCKNUM", "OPERNUM", "KRNUM", "MISCNUM",
+        // arrays that are read (so EQUALS/COPY on them work) but not used by the converter
+        "SOIL", "RS", "RV", "PBUB", "PDEW", "SWATINIT", "SWL", "SWCR", "SWU", "SGL", "SGCR", "SGU", "SOWCR", "SOGCR",
+        "KRW", "KRO", "KRG", "KRORW", "KRORG", "KRWR", "KRGR", "PCW", "PCG", "TEMPI", "DEPTH",
+    ];
+
+    /// <summary>Keywords read into the model (besides <see cref="ArrayKeywords"/> and section headers).</summary>
+    private static readonly HashSet<string> Interpreted =
+    [
+        "TITLE", "DIMENS", "SPECGRID", "OIL", "WATER", "GAS", "DISGAS", "VAPOIL", "FIELD", "METRIC", "LAB", "START", "TABDIMS", "EQLDIMS",
+        "BOX", "ENDBOX", "EQUALS", "MULTIPLY", "ADD", "COPY", "SWOF", "SGOF", "SOF3", "SWFN", "SGFN", "PVDO", "PVTO", "PVDG", "PVTW",
+        "DENSITY", "ROCK", "EQUIL", "RSVD", "PBVD", "WELSPECS", "COMPDAT", "WCONPROD", "WCONINJE", "WCONHIST", "WCONINJH", "TSTEP", "DATES",
+    ];
+
+    /// <summary>Keywords that only control output, dimensions, numerics or bookkeeping: skipped silently.</summary>
+    private static readonly HashSet<string> Harmless =
+    [
+        "NOECHO", "ECHO", "INIT", "UNIFIN", "UNIFOUT", "FMTIN", "FMTOUT", "MULTOUT", "MULTIN", "NOSIM", "NOINSPEC", "NORSSPEC",
+        "RPTSCHED", "RPTRST", "RPTSOL", "RPTGRID", "RPTPROPS", "RPTREGS", "RPTSMRY", "RPTRUNSP", "RPTONLY", "GRIDFILE", "GRIDUNIT",
+        "MAPAXES", "MAPUNITS", "NEWTRAN", "OLDTRAN", "TUNING", "TUNINGDP", "NSTACK", "MESSAGES", "WELLDIMS", "REGDIMS", "VFPPDIMS",
+        "VFPIDIMS", "FAULTDIM", "AQUDIMS", "SMRYDIMS", "NUPCOL", "MONITOR", "WRFT", "WRFTPLT", "GRUPTREE", "OPTIONS", "SAVE", "SKIPREST",
+        "UDQDIMS", "UDADIMS", "ACTDIMS", "NETWORK", "NINENUM", "GRIDOPTS", "EQLOPTS", "DATUM", "ALL", "MSUMLINS", "MSUMNEWT",
+        "SEPARATE", "RUNSUM", "EXCEL", "PERFORMA", "CPR", "NONNC", "FILLEPS", "PIMULTAB", "LGRCOPY", "NOWARN", "WARN", "MINVALUE",
+        "MAXVALUE", "TRACERS", "PATHS", "NEXTSTEP", "WSEGDIMS", "ZIPPY2", "WPAVEDEP", "WELLSTRE", "NOGGF", "DIMPES", "IMPES",
     ];
 
     private static readonly HashSet<string> PhysicsNotSupported =
     [
-        "PVTO", "PVDG", "PVTG", "PVCDO", "SGOF", "SOF3", "SWFN", "SGFN", "SOF2", "WCONHIST", "WCONINJH", "AQUFETP", "AQUCT", "AQUANCON",
-        "FAULTS", "MULTFLT", "NNC", "EDITNNC", "RSVD", "PBVD", "THPRES", "VFPPROD", "VFPINJ", "WECON", "GCONPROD", "GCONINJE", "SWATINIT",
-        "MINPV", "PINCH", "COMPDATL", "WELSEGS", "COMPSEGS", "LGR", "CARFIN", "RS", "PBUB", "SGCR", "SWCR", "SWL", "SWU",
+        "PVTG", "PVCDO", "PVTWSALT", "SOF2", "SLGOF", "SGWFN", "WCONHIST", "AQUFETP", "AQUCT", "AQUANCON", "AQUNUM", "AQUCON", "FAULTS",
+        "MULTFLT", "MULTREGT", "NNC", "EDITNNC", "THPRES", "VFPPROD", "VFPINJ", "WECON", "GCONPROD", "GCONINJE", "GECON", "SWATINIT",
+        "MINPV", "MINPVV", "PINCH", "COMPDATL", "WELSEGS", "COMPSEGS", "LGR", "CARFIN", "RS", "PBUB", "SGCR", "SWCR", "SWL", "SWU", "SGL",
+        "SGU", "SOWCR", "SOGCR", "KRW", "KRO", "KRG", "KRORW", "KRORG", "ENDSCALE", "SCALECRS", "EHYSTR", "SATOPTS", "DRSDT", "DRSDTR",
+        "DRVDT", "VAPPARS", "WELTARG", "WTEST", "WPIMULT", "WELPI", "ACTIONX", "ACTIONW", "ROCKTAB", "ROCKCOMP", "ROCKOPTS", "THERMAL",
+        "TEMP", "POLYMER", "SOLVENT", "BRINE", "DISPERSE", "OPERATE", "OPERATER", "EQUALREG", "MULTIREG", "ADDREG", "COPYREG",
+        "WSEGVALV", "WSEGSICD", "WSEGAICD", "WSEGITER", "WCONINJP", "WGRUPCON", "GCONSUMP", "GCONSALE", "GLIFTOPT", "LIFTOPT", "WLIFTOPT",
+        "WINJMULT", "WPOLYMER", "WSOLVENT", "WTEMP", "WSALT", "RVVD", "PDVD", "SWFN", "SGFN", "SOF3", "SGOF", "PVTO", "PVDG", "WCONINJH",
+        "IMPTVD", "TZONE", "STONE", "STONE1", "STONE2", "TOLCRIT", "JFUNC", "HYSTER", "MISCIBLE", "MULTSIG", "DUALPORO", "DUALPERM",
     ];
 
     /// <summary>Load a deck from file; INCLUDE paths resolve relative to the file.</summary>
@@ -56,6 +87,17 @@ public static class EclipseDeckParser
         return ctx.Deck;
     }
 
+    /// <summary>Support status the parser assigns to a keyword name (outside the SUMMARY section).</summary>
+    public static EclipseKeywordSupport Classify(string keyword) =>
+        Sections.Contains(keyword) ? EclipseKeywordSupport.Section
+        : Interpreted.Contains(keyword) || ArrayKeywords.Contains(keyword) ? (PhysicsNotSupported.Contains(keyword) && !InterpretedPhysics.Contains(keyword)
+            ? EclipseKeywordSupport.Unsupported : EclipseKeywordSupport.Interpreted)
+        : PhysicsNotSupported.Contains(keyword) ? EclipseKeywordSupport.Unsupported
+        : EclipseKeywordSupport.Ignored;
+
+    // read into the model although the dead-oil converter cannot use them (tables for three-phase / live-oil models)
+    private static readonly HashSet<string> InterpretedPhysics = ["SWFN", "SGFN", "SOF3", "SGOF", "PVTO", "PVDG", "WCONHIST", "WCONINJH"];
+
     private sealed class Context(EclipseDeck deck)
     {
         public EclipseDeck Deck { get; } = deck;
@@ -63,13 +105,28 @@ public static class EclipseDeckParser
         private (int I1, int I2, int J1, int J2, int K1, int K2)? _box;
         private double _time;
 
+        private void Mark(string name, EclipseKeywordSupport s)
+        {
+            var u = Deck.KeywordUsage;
+            if (!u.TryGetValue(name, out var old) || s > old) u[name] = s; // keep the most severe status
+        }
+
         public void Apply(EclipseKeyword kw)
         {
             var d = Deck;
             string name = kw.Name;
-            if (Sections.Contains(name)) { _section = name; return; }
-            if (_section == "SUMMARY") { d.IgnoredKeywords.Add(name); return; }
-            if (ArrayKeywords.Contains(name)) { SetArray(kw); return; }
+            if (Sections.Contains(name)) { _section = name; Mark(name, EclipseKeywordSupport.Section); return; }
+            if (_section == "SUMMARY") { d.IgnoredKeywords.Add(name); Mark(name, EclipseKeywordSupport.Ignored); return; }
+            if (ArrayKeywords.Contains(name))
+            {
+                SetArray(kw);
+                bool physics = PhysicsNotSupported.Contains(name);
+                Mark(name, physics ? EclipseKeywordSupport.Unsupported : EclipseKeywordSupport.Interpreted);
+                if (physics) d.Warnings.Add($"Array {name} is read but not used by the converter ({kw.Source}:{kw.Line}).");
+                return;
+            }
+            Mark(name, Interpreted.Contains(name) ? EclipseKeywordSupport.Interpreted
+                : PhysicsNotSupported.Contains(name) ? EclipseKeywordSupport.Unsupported : EclipseKeywordSupport.Ignored);
             switch (name)
             {
                 case "TITLE": d.Title = kw.RawLines.Count > 0 ? kw.RawLines[0] : ""; break;
@@ -85,11 +142,26 @@ public static class EclipseDeckParser
                 case "METRIC": d.Units = EclipseUnitSystem.Metric; break;
                 case "LAB": d.Units = EclipseUnitSystem.Lab; d.Warnings.Add("LAB units are parsed but not converted."); break;
                 case "START": d.StartDate = ParseDate(Rec(kw, 0)); break;
+                case "TABDIMS":
+                    {
+                        var r = kw.Records.Count > 0 ? kw.Records[0] : [];
+                        d.TableDimensions = new TableDimensions(Int(r, 0, 1), Int(r, 1, 1), Int(r, 2, 20), Int(r, 3, 20), Int(r, 4, 1), Int(r, 5, 20));
+                        break;
+                    }
+                case "EQLDIMS": d.EquilibrationRegions = Int(kw.Records.Count > 0 ? kw.Records[0] : [], 0, 1); break;
                 case "BOX": { var r = Rec(kw, 0); _box = (Int(r, 0, 1) - 1, Int(r, 1, 1) - 1, Int(r, 2, 1) - 1, Int(r, 3, 1) - 1, Int(r, 4, 1) - 1, Int(r, 5, 1) - 1); break; }
                 case "ENDBOX": _box = null; break;
                 case "EQUALS": case "MULTIPLY": case "ADD": case "COPY": Operate(kw); break;
-                case "SWOF": ParseSwof(kw); break;
-                case "PVDO": ParsePvdo(kw); break;
+                case "SWOF": ReadTables(kw, 4, d.TableDimensions.SaturationTables, d.SwofTables, v => new SwofRow(v[0], v[1], v[2], v[3])); break;
+                case "SGOF": ReadTables(kw, 4, d.TableDimensions.SaturationTables, d.SgofTables, v => new SgofRow(v[0], v[1], v[2], v[3])); break;
+                case "SOF3": ReadTables(kw, 3, d.TableDimensions.SaturationTables, d.Sof3Tables, v => new Sof3Row(v[0], v[1], v[2])); break;
+                case "SWFN": ReadTables(kw, 3, d.TableDimensions.SaturationTables, d.SwfnTables, v => new SaturationFunctionRow(v[0], v[1], v[2])); break;
+                case "SGFN": ReadTables(kw, 3, d.TableDimensions.SaturationTables, d.SgfnTables, v => new SaturationFunctionRow(v[0], v[1], v[2])); break;
+                case "PVDO": ReadTables(kw, 3, d.TableDimensions.PvtTables, d.PvdoTables, v => new PvdoRow(v[0], v[1], v[2])); break;
+                case "PVDG": ReadTables(kw, 3, d.TableDimensions.PvtTables, d.PvdgTables, v => new PvdgRow(v[0], v[1], v[2])); break;
+                case "RSVD": ReadTables(kw, 2, d.EquilibrationRegions, d.RsvdTables, v => new DepthTableRow(v[0], v[1])); break;
+                case "PBVD": ReadTables(kw, 2, d.EquilibrationRegions, d.PbvdTables, v => new DepthTableRow(v[0], v[1])); break;
+                case "PVTO": ParsePvto(kw); break;
                 case "PVTW":
                     { var r = Rec(kw, 0); d.Pvtw = new PvtwData(Num(r, 0, 0), Num(r, 1, 1), Num(r, 2, 0), Num(r, 3, 0.5), Num(r, 4, 0)); break; }
                 case "DENSITY":
@@ -102,9 +174,10 @@ public static class EclipseDeckParser
                 case "ROCK": { var r = Rec(kw, 0); d.Rock = new RockData(Num(r, 0, 1.0132), Num(r, 1, 0)); break; }
                 case "EQUIL":
                     {
-                        var r = Rec(kw, 0);
-                        d.Equil = new EquilData(Num(r, 0, 0), Num(r, 1, 0), Num(r, 2, 0), Num(r, 3, 0), Num(r, 4, 0), Num(r, 5, 0));
-                        if (kw.Records.Count(x => x.Count > 0) > 1) d.Warnings.Add("EQUIL: only the first equilibration region is used.");
+                        d.EquilRegions.Clear();
+                        foreach (var r in Records(kw).Take(Math.Max(1, d.EquilibrationRegions)))
+                            d.EquilRegions.Add(new EquilData(Num(r, 0, 0), Num(r, 1, 0), Num(r, 2, 0), Num(r, 3, 0), Num(r, 4, 0), Num(r, 5, 0)));
+                        if (d.EquilRegions.Count > 1) d.Warnings.Add($"EQUIL: {d.EquilRegions.Count} equilibration regions; the converter uses the first.");
                         break;
                     }
                 case "WELSPECS":
@@ -121,15 +194,30 @@ public static class EclipseDeckParser
                     break;
                 case "WCONPROD":
                     foreach (var r in Records(kw))
-                        d.ProductionControls.Add(new EclipseProductionControl(Str(r, 0) ?? "", !string.Equals(Str(r, 1), "SHUT", StringComparison.OrdinalIgnoreCase),
+                        d.ProductionControls.Add(new EclipseProductionControl(Str(r, 0) ?? "", IsOpen(Str(r, 1)),
                             (Str(r, 2) ?? "ORAT").ToUpperInvariant(), NumOrNull(r, 3), NumOrNull(r, 4), NumOrNull(r, 5), NumOrNull(r, 6), NumOrNull(r, 7),
                             NumOrNull(r, 8), _time));
+                    break;
+                case "WCONHIST":
+                    // well, status, control mode, observed ORAT, WRAT, GRAT, VFP table, ALQ, THP, BHP
+                    foreach (var r in Records(kw))
+                    {
+                        double? o = NumOrNull(r, 3), w = NumOrNull(r, 4);
+                        d.ProductionControls.Add(new EclipseProductionControl(Str(r, 0) ?? "", IsOpen(Str(r, 1)), (Str(r, 2) ?? "ORAT").ToUpperInvariant(),
+                            o ?? 0, w ?? 0, NumOrNull(r, 5) ?? 0, (o ?? 0) + (w ?? 0), null, NumOrNull(r, 9), _time) { IsHistory = true });
+                    }
+                    if (!_historyWarned) { _historyWarned = true; d.Warnings.Add("WCONHIST: observed rates are imported as rate targets (no history-matching mode)."); }
                     break;
                 case "WCONINJE":
                     foreach (var r in Records(kw))
                         d.InjectionControls.Add(new EclipseInjectionControl(Str(r, 0) ?? "", (Str(r, 1) ?? "WATER").ToUpperInvariant(),
-                            !string.Equals(Str(r, 2), "SHUT", StringComparison.OrdinalIgnoreCase), (Str(r, 3) ?? "RATE").ToUpperInvariant(),
-                            NumOrNull(r, 4), NumOrNull(r, 5), NumOrNull(r, 6), _time));
+                            IsOpen(Str(r, 2)), (Str(r, 3) ?? "RATE").ToUpperInvariant(), NumOrNull(r, 4), NumOrNull(r, 5), NumOrNull(r, 6), _time));
+                    break;
+                case "WCONINJH":
+                    // well, phase, status, observed rate, BHP, THP, VFP, ..., control mode (item 12, default RATE)
+                    foreach (var r in Records(kw))
+                        d.InjectionControls.Add(new EclipseInjectionControl(Str(r, 0) ?? "", (Str(r, 1) ?? "WATER").ToUpperInvariant(), IsOpen(Str(r, 2)),
+                            (Str(r, 11) ?? "RATE").ToUpperInvariant(), NumOrNull(r, 3) ?? 0, null, NumOrNull(r, 4), _time) { IsHistory = true });
                     break;
                 case "TSTEP":
                     foreach (var r in kw.Records)
@@ -149,12 +237,26 @@ public static class EclipseDeckParser
                         else { _time = t; d.ReportTimesDays.Add(t); }
                     }
                     break;
+                case "VFPPROD":
+                case "VFPINJ":
+                    {
+                        d.IgnoredKeywords.Add(name);
+                        int table = kw.Records.Count > 0 ? Int(kw.Records[0], 0, 0) : 0;
+                        d.SkippedVfpTables.Add(table);
+                        d.Warnings.Add($"{name} table {table} skipped: VFP lift curves are not modelled (wells use their BHP limits) ({kw.Source}:{kw.Line}).");
+                        break;
+                    }
                 default:
                     d.IgnoredKeywords.Add(name);
                     if (PhysicsNotSupported.Contains(name)) d.Warnings.Add($"Keyword {name} is not supported and was ignored ({kw.Source}:{kw.Line}).");
                     break;
             }
         }
+
+        private bool _historyWarned;
+
+        private static bool IsOpen(string? status) =>
+            !(string.Equals(status, "SHUT", StringComparison.OrdinalIgnoreCase) || string.Equals(status, "STOP", StringComparison.OrdinalIgnoreCase));
 
         public void Finish()
         {
@@ -220,6 +322,7 @@ public static class EclipseDeckParser
         private void Operate(EclipseKeyword kw)
         {
             var d = Deck;
+            if (d.CellCount <= 0) { d.Warnings.Add($"{kw.Name} before DIMENS: ignored."); return; }
             foreach (var r in Records(kw))
             {
                 string target = (Str(r, 0) ?? "").ToUpperInvariant();
@@ -231,6 +334,11 @@ public static class EclipseDeckParser
                 if (r.Count > o + 3) j2 = Int(r, o + 3, j2 + 1) - 1;
                 if (r.Count > o + 4) k1 = Int(r, o + 4, k1 + 1) - 1;
                 if (r.Count > o + 5) k2 = Int(r, o + 5, k2 + 1) - 1;
+                if (i1 < 0 || j1 < 0 || k1 < 0 || i2 >= d.Nx || j2 >= d.Ny || k2 >= d.Nz || i1 > i2 || j1 > j2 || k1 > k2)
+                {
+                    d.Warnings.Add($"{kw.Name} {target}: box ({i1 + 1}-{i2 + 1}, {j1 + 1}-{j2 + 1}, {k1 + 1}-{k2 + 1}) is outside the grid; record ignored.");
+                    continue;
+                }
                 double[] dst;
                 double[]? src = null;
                 double value = 0;
@@ -242,6 +350,7 @@ public static class EclipseDeckParser
                     src = Full(from);
                 }
                 else value = Num(r, 1, 0);
+                if (kw.Name is "MULTIPLY" or "ADD" && !d.Arrays.ContainsKey(target)) { d.Warnings.Add($"{kw.Name}: target {target} undefined; record ignored."); continue; }
                 dst = Full(target);
                 for (int k = k1; k <= k2; k++) for (int j = j1; j <= j2; j++) for (int i = i1; i <= i2; i++)
                 {
@@ -257,29 +366,46 @@ public static class EclipseDeckParser
             }
         }
 
-        private void ParseSwof(EclipseKeyword kw)
+        /// <summary>Read one table per non-empty record (at most <paramref name="maxTables"/>, from TABDIMS/EQLDIMS).</summary>
+        private void ReadTables<T>(EclipseKeyword kw, int cols, int maxTables, List<List<T>> target, Func<double[], T> row)
         {
-            foreach (var r in kw.Records)
+            target.Clear();
+            var recs = Records(kw).ToList();
+            if (recs.Count > maxTables && maxTables > 0)
+                Deck.Warnings.Add($"{kw.Name}: {recs.Count} tables but the dimension keyword allows {maxTables}; extra tables ignored.");
+            foreach (var r in recs.Take(Math.Max(1, maxTables)))
             {
-                if (r.Count == 0) continue;
-                var v = Table(r, 4, "SWOF");
-                var t = new List<SwofRow>();
-                for (int i = 0; i + 3 < v.Length; i += 4) t.Add(new SwofRow(v[i], v[i + 1], v[i + 2], v[i + 3]));
-                Deck.SwofTables.Add(t);
+                var v = Table(r, cols, kw.Name);
+                var t = new List<T>();
+                for (int i = 0; i + cols - 1 < v.Length; i += cols) t.Add(row(v.AsSpan(i, cols).ToArray()));
+                target.Add(t);
             }
-            if (Deck.SwofTables.Count > 1) Deck.Warnings.Add("SWOF: several saturation regions present; the first table is used by the converter.");
+            if (target.Count > 1) Deck.Warnings.Add($"{kw.Name}: {target.Count} regions present; the converter uses the first table.");
         }
 
-        private void ParsePvdo(EclipseKeyword kw)
+        /// <summary>PVTO: one record per Rs (Rs P Bo mu [P Bo mu]...), tables separated by an empty record.</summary>
+        private void ParsePvto(EclipseKeyword kw)
         {
+            var d = Deck;
+            d.PvtoTables.Clear();
+            var table = new List<PvtoRecord>();
             foreach (var r in kw.Records)
             {
-                if (r.Count == 0) continue;
-                var v = Table(r, 3, "PVDO");
-                var t = new List<PvdoRow>();
-                for (int i = 0; i + 2 < v.Length; i += 3) t.Add(new PvdoRow(v[i], v[i + 1], v[i + 2]));
-                Deck.PvdoTables.Add(t);
+                if (r.Count == 0)
+                {
+                    if (table.Count > 0) { d.PvtoTables.Add(table); table = []; }
+                    continue;
+                }
+                if ((r.Count - 1) % 3 != 0) d.Warnings.Add($"PVTO: record with {r.Count} items is not Rs followed by (P, Bo, mu) triplets.");
+                double rs = Num(r, 0, 0);
+                var rows = new List<PvdoRow>();
+                for (int i = 1; i + 2 < r.Count; i += 3) rows.Add(new PvdoRow(Num(r, i, double.NaN), Num(r, i + 1, double.NaN), Num(r, i + 2, double.NaN)));
+                table.Add(new PvtoRecord(rs, rows));
             }
+            if (table.Count > 0) d.PvtoTables.Add(table);
+            if (d.PvtoTables.Count > Math.Max(1, d.TableDimensions.PvtTables))
+                d.Warnings.Add($"PVTO: {d.PvtoTables.Count} tables but TABDIMS allows {d.TableDimensions.PvtTables}.");
+            if (d.PvtoTables.Count > 1) d.Warnings.Add($"PVTO: {d.PvtoTables.Count} regions present; the converter uses the first table.");
         }
 
         /// <summary>Read a table record with <paramref name="cols"/> columns; defaulted entries are linearly interpolated per column.</summary>

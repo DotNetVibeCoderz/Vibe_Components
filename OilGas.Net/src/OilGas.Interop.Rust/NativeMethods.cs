@@ -27,6 +27,14 @@ internal static unsafe partial class NativeMethods
     public static partial int og_csr_pcg(nuint n, int* rowPtr, int* colIdx, double* values, nuint nnz, double* b, double* x,
         double tol, int maxIter, double* residualOut);
 
+    [LibraryImport(Lib)]
+    public static partial int og_csr_bicgstab(nuint n, int* rowPtr, int* colIdx, double* values, nuint nnz, double* b, double* x,
+        double tol, int maxIter, int precond, double* residualOut);
+
+    [LibraryImport(Lib)]
+    public static partial int og_csr_gmres(nuint n, int* rowPtr, int* colIdx, double* values, nuint nnz, double* b, double* x,
+        double tol, int maxIter, int restart, int precond, double* residualOut);
+
     [LibraryImport(Lib)] public static partial int og_buckley_leverett_1d(double* sw, nuint n, double* parameters, double courant, int steps);
 
     [LibraryImport(Lib)]

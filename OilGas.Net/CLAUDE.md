@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is
-OilGas.Net: an open-source .NET 10 + Rust library ecosystem for the oil & gas value chain (34 libraries under `src/`),
+OilGas.Net: an open-source .NET 10 + Rust library ecosystem for the oil & gas value chain (35 libraries under `src/`),
 a Rust native engine (`native/oilgas-native`), a Gallery in Blazor and Avalonia, a CLI (`oilgas`), `dotnet new`
 templates, and bilingual docs (EN + ID). The original brief (Indonesian) is `OilGas.Net.txt`, the target design is
 `solution-design.md`, the roadmap is `PLAN.md`, and status is `Progress.md`. Keep `Progress.md` updated when work lands.
@@ -11,14 +11,14 @@ templates, and bilingual docs (EN + ID). The original brief (Indonesian) is `Oil
 ## Commands
 ```bash
 dotnet build OilGas.Net.slnx                       # also runs `cargo build --release` via OilGas.Interop.Rust (skip: -p:OilGasBuildNative=false)
-dotnet test OilGas.Net.slnx                        # 12 test projects
+dotnet test OilGas.Net.slnx                        # 13 test projects
 dotnet test tests/OilGas.Fluids.Tests --filter "FullyQualifiedName~Thermo"     # single class / subset
 dotnet test tests/OilGas.Gallery.Tests             # runs EVERY Gallery use case with defaults (smoke + sanity)
 cd native/oilgas-native && cargo test --release    # Rust kernel tests
 dotnet run --project apps/OilGas.Gallery.Web       # needs ASPNETCORE_ENVIRONMENT=Development when run with --no-launch-profile (static web assets)
 dotnet run --project apps/OilGas.Gallery.Desktop -- --demo RS-220 [--screenshot out.png]
 dotnet run --project tools/OilGas.Cli -- nodal --pr 3500
-./build/publish-nuget.ps1                          # pack 36 packages to ./artifacts (-Push -ApiKeyFile <path> to publish)
+./build/publish-nuget.ps1                          # pack 37 packages to ./artifacts (-Push -ApiKeyFile <path> to publish)
 ./build/screenshot.ps1 -Url http://localhost:5199/demo/rs-220 -Out docs/images/x.png   # real-time CDP screenshot
 ```
 The SDK is pinned in `global.json` (10.0.401, rollForward latestFeature). Package versions are centrally managed in
@@ -93,4 +93,18 @@ To release, bump the version, then push a tag `oilgas-net-vX.Y.Z`; the workflow 
 - **`apps/OilGas.XrViewer`** compiles `apps/OilGas.Gallery.Desktop/ThreeNetSceneBuilder.cs` directly; keep that file self-contained.
 - **Coupling:** `BlackOilSimulator.SetWellControl` / `GetWellInflow` exist for coupling, and `OilGas.Simulation.ImpesCoupledModel` adapts it to `ICoupledReservoirModel`.
 - **Autonomy safety:** every write goes through `ActionGuard` + `SafetyEnvelope`, and the default is to reject. Never bypass it in new controllers.
-- **Validation status** (see `PLAN.md`): OPC UA is security None; DWSIM import is unvalidated against real files; OpenVDS/ZGY are deferred.
+- **Validation status** (see `PLAN.md`): OPC UA security is implemented but not yet interop-tested against UaExpert/open62541; ZGY is validated on OpenZGY test files, OpenVDS needs an `IVdsBridge`; interop formats are validated against real OPM/DWSIM/OpenFOAM files but outputs are not run in those tools.
+
+## Phase 5 notes
+- **TwinHub:** `dotnet run --project apps/OilGas.TwinHub` serves on http://localhost:5280.
+  - Demo users are documented in `docs/en/TwinHub.md`. Stop it before rebuilding, because it locks its DLLs.
+  - `TwinHub__EnableDevAutoLogin=true` (Development + loopback only) is used just for screenshots.
+  - `build/screenshot.ps1` needs an absolute `-Out` path.
+- **Network tests:** tests that fetch real files are `[Trait("Category","Network")]` and cache under `%TEMP%\oilgas-real-files`.
+  - `OILGAS_OFFLINE=1` makes them return early; `--filter "Category!=Network"` excludes them.
+  - Licence rule: only MIT/ODbL fixtures are committed, and GPL files (DWSIM, OpenFOAM) are downloaded on demand. Keep it that way.
+- **Rust `krylov` module:** `og_csr_bicgstab` / `og_csr_gmres` (Jacobi or ILU0).
+  - `OilGas.Simulation` must not reference `Interop.Rust`. The `RustBiCgStabSolver : ILinearSolver` adapter lives in the tests and the docs.
+  - `OilGas.Simulation.Tests` references `Interop.Rust`, so building it runs cargo.
+- **Three-phase FI** (`ThreePhaseBlackOilSimulator`) uses variable switching (Sg ↔ Rs). `CprSolver` works with both FI simulators; the block layout is set automatically.
+- **XR:** the viewer targets ThreeNet ≥ 0.13 `XrSession` (D3D12/Vulkan). It falls back to the desktop/stereo mirror when `XrSession.TryCreate` fails.

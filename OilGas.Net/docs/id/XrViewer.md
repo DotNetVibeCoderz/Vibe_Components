@@ -55,10 +55,11 @@ dotnet run --project apps/OilGas.XrViewer -- --scene field|RS-220|DR-110|EX-440 
 |---|---|
 | Build (`net10.0`), dan `--probe` yang melaporkan "no OpenXR loader" tanpa *crash* | Hasil *probe* dengan runtime nyata (nama runtime, HMD, resolusi per mata) |
 | Jendela desktop (orbit, tombol, HUD langsung) dan tangkapan layar *offscreen* keempat adegan | Rendering dengan pelacakan kepala di dalam headset |
-| Rendering stereo berdampingan melalui `StereoRig.RenderSideBySide`, baik *offscreen* maupun sebagai cermin di jendela (`--stereo`) | Pengiriman frame ke HMD: **ThreeNet 0.12.3 dapat mendeteksi runtime tetapi belum mengirim frame ke swapchain OpenXR**. Dengan headset, viewer merender pasangan stereo pada resolusi mata yang direkomendasikan dan menampilkannya sebagai cermin di jendela. HoloLens 2 juga memerlukan Holographic Remoting (aplikasi *player* di perangkat dan runtime *remoting* di PC). |
+| Rendering stereo berdampingan melalui `StereoRig.RenderSideBySide`, baik *offscreen* maupun sebagai cermin di jendela (`--stereo`) | Pengiriman frame ke HMD: sudah diimplementasikan dengan `XrSession` ThreeNet 0.13 (swapchain D3D12 atau Vulkan, pose mata dari pelacakan kepala, *projection layer*), **belum dijalankan di headset**. HoloLens 2 juga memerlukan Holographic Remoting (aplikasi *player* di perangkat dan runtime *remoting* di PC). |
+| *Fallback* `--headset`: `XrSession` melaporkan status -6 tanpa *loader*, lalu viewer membuka jendela desktop | |
 | Data twin langsung, warna kondisi dan spanduk alarm (`--fault CompressorTrip`) | |
 
-Begitu ThreeNet mendukung pengiriman swapchain, hanya cabang stereo di `TwinViewer.RunWindow` yang perlu diubah. Alih-alih menampilkan cermin, cabang itu akan mengirim render `LeftEye` dan `RightEye` serta menggerakkan node `xr-head` dari pose yang dilacak.
+Dengan headset (atau `--headset`), `TwinViewer.TryRunHeadset` membuat `XrSession` dan merender twin langsung ke headset sesuai *refresh rate* layar. Titik asal ruang acuan dimulai dari pose tampilan desktop, sedangkan HUD langsung dan warna kondisi tetap diperbarui. Ctrl+C mengakhiri sesi. Jika sesi tidak dapat dibuat, viewer mencetak alasannya lalu kembali ke jendela; ini sudah diverifikasi di mesin ini (status -6 karena tidak ada *loader*).
 
 **Catatan:**
 - Cermin stereo di jendela membaca setiap frame kembali ke CPU lalu mengunggahnya sebagai tekstur overlay. Fitur ini untuk pratinjau dan memakai sekitar 1 GB memori kerja pada 1600×900.

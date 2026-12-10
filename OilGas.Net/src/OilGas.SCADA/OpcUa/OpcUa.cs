@@ -114,6 +114,17 @@ public readonly record struct StatusCode(uint Code)
     public static readonly StatusCode BadTcpMessageTooLarge = new(0x80800000);
     public static readonly StatusCode BadRequestTooLarge = new(0x80B80000);
     public static readonly StatusCode BadResponseTooLarge = new(0x80B90000);
+    public static readonly StatusCode BadCertificateInvalid = new(0x80120000);
+    public static readonly StatusCode BadSecurityChecksFailed = new(0x80130000);
+    public static readonly StatusCode BadCertificateTimeInvalid = new(0x80140000);
+    public static readonly StatusCode BadCertificateUriInvalid = new(0x80170000);
+    public static readonly StatusCode BadCertificateUntrusted = new(0x801A0000);
+    public static readonly StatusCode BadUserAccessDenied = new(0x801F0000);
+    public static readonly StatusCode BadIdentityTokenRejected = new(0x80210000);
+    public static readonly StatusCode BadNonceInvalid = new(0x80240000);
+    public static readonly StatusCode BadUserSignatureInvalid = new(0x80570000);
+    public static readonly StatusCode BadApplicationSignatureInvalid = new(0x80580000);
+    public static readonly StatusCode BadSecureChannelTokenUnknown = new(0x80870000);
 
     /// <summary>Map a SCADA quality to the generic Good/Uncertain/Bad code.</summary>
     public static StatusCode FromQuality(Quality q) => q switch { Quality.Good => Good, Quality.Uncertain => Uncertain, _ => Bad };

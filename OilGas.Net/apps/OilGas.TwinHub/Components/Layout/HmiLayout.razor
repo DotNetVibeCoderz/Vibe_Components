@@ -1,0 +1,56 @@
+@inherits LayoutComponentBase
+@inject FieldRegistry Registry
+
+<div class="hub">
+    <header class="topbar">
+        <a class="brand" href="">
+            <img src="img/icon.png" alt="" />
+            <div><strong>TwinHub</strong><span>OilGas.Net · v@(OilGasInfo.Version)</span></div>
+        </a>
+        <nav class="topnav" aria-label="Displays">
+            <NavLink class="tnav" href="" Match="NavLinkMatch.All">Overview</NavLink>
+            @foreach (var f in Registry.Fields)
+            {
+                <NavLink class="tnav" href="@($"fields/{f.Id}")"><span class="lamp @Lamp(f)"></span>@f.Name</NavLink>
+            }
+            <AuthorizeView Policy="@TwinPolicies.Engineer">
+                <NavLink class="tnav" href="audit">Audit trail</NavLink>
+            </AuthorizeView>
+            <AuthorizeView Policy="@TwinPolicies.Admin">
+                <NavLink class="tnav" href="admin/users">Users</NavLink>
+            </AuthorizeView>
+        </nav>
+        <AuthorizeView>
+            <Authorized>
+                @{ var actor = TwinActor.FromPrincipal(context.User); }
+                <div class="who">
+                    <span class="user">@context.User.Identity?.Name</span>
+                    <span class="role role-@(actor?.Role.ToString().ToLowerInvariant())">@actor?.Role</span>
+                    <form method="post" action="logout">
+                        <AntiforgeryToken />
+                        <button class="btn ghost small" type="submit">Sign out</button>
+                    </form>
+                </div>
+            </Authorized>
+        </AuthorizeView>
+    </header>
+    <main class="hub-main">
+        @Body
+    </main>
+    <footer class="hub-foot">
+        @OilGasInfo.CreditEn · <span lang="id">@OilGasInfo.CreditId</span>
+    </footer>
+</div>
+
+<div id="blazor-error-ui" class="plate" style="display:none;position:fixed;bottom:12px;right:12px;z-index:9">
+    Connection problem. <a href="" class="reload">Reload</a>
+</div>
+
+@code {
+    private static string Lamp(FieldHost f) => f.Status switch
+    {
+        FieldStatus.Running => (f.Latest?.Health ?? "Normal").ToLowerInvariant(),
+        FieldStatus.Starting => "starting",
+        _ => "offline",
+    };
+}

@@ -28,6 +28,9 @@ public sealed record ReservoirSimulationCase(CartesianGrid Grid, RockProperties 
     /// <summary>Conversion warnings (approximations made when importing a deck).</summary>
     public IReadOnlyList<string> Warnings { get; init; } = [];
 
+    /// <summary>Well control changes after the start (from later WCONPROD/WCONINJE/WCONHIST records), in time order.</summary>
+    public IReadOnlyList<WellControlEvent> ControlEvents { get; init; } = [];
+
     /// <summary>Report times with the default applied.</summary>
     public IReadOnlyList<double> EffectiveReportTimes => ReportTimesDays is { Count: > 0 } r ? r : [365.0];
 
@@ -37,7 +40,44 @@ public sealed record ReservoirSimulationCase(CartesianGrid Grid, RockProperties 
     /// <summary>Create a simulator for this case.</summary>
     public BlackOilSimulator CreateSimulator(SimulationOptions? options = null, IPressureSolver? solver = null) =>
         new(Grid, Rock, Pvt, RelPerm, Wells, InitialPressurePsi, InitialWaterSaturation, DatumDepthFt, options, solver);
+
+    /// <summary>
+    /// Run <paramref name="sim"/> through the schedule: it stops at every report time and control-change time, applies
+    /// <see cref="ControlEvents"/> with <see cref="BlackOilSimulator.SetWellControl"/>, and returns the last time-step report at
+    /// each report time.
+    /// </summary>
+    public IReadOnlyList<TimeStepReport> RunSchedule(BlackOilSimulator sim)
+    {
+        var events = ControlEvents.OrderBy(e => e.TimeDays).ToList();
+        int next = 0;
+        void Apply(double t)
+        {
+            while (next < events.Count && events[next].TimeDays <= t + 1e-9)
+            {
+                var e = events[next++];
+                sim.SetWellControl(e.Well, e.Control, e.Target);
+            }
+        }
+        var reportTimes = EffectiveReportTimes;
+        var stops = reportTimes.Concat(events.Select(e => e.TimeDays)).Where(t => t > sim.TimeDays + 1e-9).Distinct().Order().ToList();
+        var output = new List<TimeStepReport>();
+        Apply(sim.TimeDays);
+        foreach (double t in stops)
+        {
+            var r = sim.Run(t);
+            if (r.Count > 0 && reportTimes.Any(x => Math.Abs(x - t) < 1e-9)) output.Add(r[^1]);
+            Apply(t);
+        }
+        return output;
+    }
 }
+
+/// <summary>A well control change at <paramref name="TimeDays"/> (oilfield units: STB/d for rates, psia for BHP).</summary>
+/// <param name="TimeDays">Time the control takes effect, days from start.</param>
+/// <param name="Well">Well name.</param>
+/// <param name="Control">New control mode (a shut well is a zero-rate target).</param>
+/// <param name="Target">Rate target (STB/d) or BHP (psia).</param>
+public sealed record WellControlEvent(double TimeDays, string Well, SimWellControl Control, double Target);
 
 /// <summary>Conversions between Corey parameters and tabulated SWOF.</summary>
 public static class CoreyFit

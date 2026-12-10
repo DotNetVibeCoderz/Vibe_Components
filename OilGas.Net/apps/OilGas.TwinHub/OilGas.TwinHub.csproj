@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <RootNamespace>OilGas.TwinHub</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Visualization\OilGas.Visualization.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.TwinServer\OilGas.TwinServer.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- runtime data (user store, audit trail, file historians) never goes into the repo -->
+    <Content Remove="data\**" />
+    <None Remove="data\**" />
+  </ItemGroup>
+</Project>

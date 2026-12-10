@@ -25,6 +25,8 @@ public enum DwsimUnitKind
     HeatExchanger,
     /// <summary>Gas-liquid separator (DWSIM <c>Vessel</c>).</summary>
     Separator,
+    /// <summary>Recycle block (DWSIM <c>Recycle</c>): copies its inlet to its outlet; the loop is converged by the flowsheet tear logic.</summary>
+    Recycle,
 }
 
 /// <summary>A DWSIM material stream (overall "Mixture" phase, SI units as stored by DWSIM).</summary>
@@ -74,8 +76,12 @@ public sealed class DwsimDocument
     public string BuildVersion { get; set; } = "";
     /// <summary>Flowsheet title, if any.</summary>
     public string Title { get; set; } = "";
-    /// <summary>Compound names in the simulation (Compounds/Compound/Name).</summary>
+    /// <summary>Compound names in the simulation (Compounds/Compound/Name; older files use Portuguese names such as <c>Metano</c>).</summary>
     public List<string> Compounds { get; } = [];
+    /// <summary>CAS numbers by compound name (Compounds/Compound/CAS_Number), used for name-independent mapping.</summary>
+    public Dictionary<string, string> CompoundCas { get; } = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>Chemical formulas by compound name (Compounds/Compound/Formula).</summary>
+    public Dictionary<string, string> CompoundFormulas { get; } = new(StringComparer.OrdinalIgnoreCase);
     /// <summary>Property package tags.</summary>
     public List<string> PropertyPackages { get; } = [];
     /// <summary>Material streams.</summary>

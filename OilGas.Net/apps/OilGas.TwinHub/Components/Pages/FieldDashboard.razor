@@ -1,0 +1,468 @@
+@page "/fields/{Id}"
+@attribute [Authorize(Policy = TwinPolicies.View)]
+@implements IDisposable
+@using OilGas.AssetManagement
+@using OilGas.Autonomy.Agents
+@using OilGas.Autonomy.Safety
+@using OilGas.DigitalTwin
+@inject FieldRegistry Registry
+
+<PageTitle>@(_host?.Name ?? Id) · TwinHub</PageTitle>
+
+@if (_host is null)
+{
+    <div class="plate"><h2>Unknown field '@Id'</h2><p><a href="">Back to the overview</a></p></div>
+    return;
+}
+
+<header class="dash-head">
+    <div>
+        <div class="tag"><b>@_host.Id.ToUpperInvariant()</b> @_host.Options.Kind field · @_host.Options.WellCount wells ·
+            <span class="mono">tick @(_snap?.Tick ?? 0)</span></div>
+        <h1>@_host.Name</h1>
+    </div>
+    <div class="dash-state">
+        <div><span class="k">Status</span><span class="status status-@_host.Status.ToString().ToLowerInvariant()">@_host.Status</span></div>
+        <div><span class="k">@(_host.Options.Kind == FieldKind.Demo ? "Sim time" : "Time (UTC)")</span><span class="mono">@(_snap?.Time.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) ?? "—")</span></div>
+        <div><span class="k">Autonomy</span><span class="mono">@(_snap?.AutonomyMode ?? "—")</span></div>
+        <div><span class="k">Permissive</span><span class="mono @(_snap?.Permissive == false ? "txt-alarm" : "")">@(_snap?.Permissive == false ? "REVOKED" : "granted")</span></div>
+        <div><span class="k">Your role</span><span class="role role-@_actor?.Role.ToString().ToLowerInvariant()">@_actor?.Role</span></div>
+    </div>
+</header>
+
+@if (_message is not null)
+{
+    <div class="readout @(_messageOk ? "good" : "alarm") msg" role="status"><div class="k">@(_messageOk ? "Done" : "Refused")</div>@_message</div>
+}
+
+@if (Can(TwinRole.Engineer))
+{
+    <div class="plate controls">
+        <span class="tag"><b>ENG</b> Engineering</span>
+        <label>Autonomy mode
+            <select class="input" value="@_host.AutonomyMode" @onchange="SetMode">
+                @foreach (var m in Enum.GetValues<AutonomyMode>()) { <option value="@m">@m</option> }
+            </select>
+        </label>
+        <button class="btn ghost small" @onclick="TogglePermissive">@(_host.Envelope.Permissive ? "Revoke permissive" : "Grant permissive")</button>
+        @if (Can(TwinRole.Admin))
+        {
+            <span class="sep"></span>
+            <span class="tag"><b>ADM</b> Demo / admin</span>
+            @if (_host.Runtime.SupportsFaultInjection)
+            {
+                <button class="btn ghost small" @onclick="() => Inject(DemoScenario.EspDegradation, 1)">ESP degradation · W02</button>
+                <button class="btn ghost small" @onclick="() => Inject(DemoScenario.PipelineLeak, 0)">Pipeline leak</button>
+                <button class="btn ghost small" @onclick="() => Inject(DemoScenario.CompressorTrip, 0)">Compressor trip</button>
+                <button class="btn ghost small" @onclick="() => Inject(DemoScenario.SeparatorHighLevel, 0)">Separator high level</button>
+                <button class="btn small" @onclick="ClearFaults">Clear faults</button>
+            }
+            <button class="btn ghost small" @onclick="StartStop">@(_host.Status is FieldStatus.Running or FieldStatus.Starting ? "Stop field" : "Start field")</button>
+        }
+    </div>
+}
+
+@if (_snap is null)
+{
+    <div class="plate">Waiting for the first scan…</div>
+    return;
+}
+
+@if (_snap.ActiveFaults.Count > 0 || _snap.Alerts.Count > 0)
+{
+    <div class="alerts">
+        @foreach (var a in _snap.Alerts) { <div class="readout warn"><div class="k">Twin rule</div>@a</div> }
+        @foreach (var f in _snap.ActiveFaults) { <div class="readout warn"><div class="k">Injected fault (demo)</div>@f</div> }
+    </div>
+}
+
+<div class="plate"><h3>Field KPIs <small>evaluated by the digital twin every tick</small></h3>
+    <div class="readouts">
+        @foreach (var k in _snap.Kpis)
+        {
+            <div class="readout @KpiState(k)">
+                <div class="k">@k.Name</div>
+                <div><span class="v">@N(k.Value, Math.Abs(k.Value ?? 0) >= 1000 ? 0 : 1)</span><span class="u">@k.Unit</span></div>
+            </div>
+        }
+        <div class="readout @(_snap.UnackedAlarms > 0 ? "alarm" : _snap.ActiveAlarms > 0 ? "warn" : "good")">
+            <div class="k">Alarms</div><div><span class="v">@_snap.ActiveAlarms</span><span class="u">@_snap.UnackedAlarms unack · @_snap.ShelvedAlarms shelved</span></div>
+        </div>
+    </div>
+</div>
+
+<div class="grid dash-2">
+    <div class="plate">
+        <h3>Wells <small>health from the twin · set-points from SCADA</small></h3>
+        <table class="data">
+            <thead><tr><th>Well</th><th>Health</th><th class="num">WHP psi</th><th class="num">Oil bbl/d</th><th class="num">Choke % (SP)</th><th class="num">ESP Hz (SP)</th><th class="num">Amps</th><th class="num">Temp °F</th><th class="num">Vib</th></tr></thead>
+            <tbody>
+                @foreach (var w in _snap.Wells)
+                {
+                    <tr class="h-@w.Health.ToLowerInvariant() @(_spWell == w.Id ? "sel" : "")" @onclick="() => SelectWell(w.Id)">
+                        <td>@w.Id @(w.Running ? "" : "· STOPPED")</td><td>@w.Health</td><td class="num">@N(w.Whp, 0)</td><td class="num">@N(w.OilRate, 0)</td>
+                        <td class="num">@N(w.Choke, 1) <span class="sp">(@N(w.ChokeSetpoint, 1))</span></td>
+                        <td class="num">@N(w.Frequency, 1) <span class="sp">(@N(w.FrequencySetpoint, 1))</span></td>
+                        <td class="num">@N(w.Amps, 1)</td><td class="num">@N(w.MotorTemperature, 0)</td><td class="num">@N(w.Vibration, 2)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    <div class="plate">
+        <h3>Alarms <small>ISA-18.2 · @_snap.ActiveAlarms annunciated</small>
+            @if (Can(TwinRole.Operator) && _snap.UnackedAlarms > 0)
+            {
+                <button class="btn ghost small" @onclick="AckAll">Acknowledge all</button>
+            }
+        </h3>
+        @if (_snap.Alarms.Count == 0)
+        {
+            <p class="quiet">No active alarms. The process is within limits.</p>
+        }
+        @foreach (var a in _snap.Alarms.Take(14))
+        {
+            <div class="alarm-line @Prio(a.Priority) @(a.State == "ActiveUnacked" ? "unack" : "")">
+                <span class="mono">@a.ActivatedAt?.ToString("HH:mm:ss", CultureInfo.InvariantCulture)</span>
+                <span class="mono">@a.Tag</span>
+                <span>@a.Type · @N(a.Value, 1) vs @N(a.Limit, 1)</span>
+                <span class="st">@State(a)</span>
+                <span class="acts">
+                    @if (Can(TwinRole.Operator))
+                    {
+                        @if (a.State is "ActiveUnacked" or "ReturnedUnacked")
+                        {
+                            <button class="btn small" @onclick="() => Ack(a.Id)">Ack</button>
+                        }
+                        <button class="btn ghost small" title="Shelve 60 min" @onclick="() => Shelve(a.Id)">Shelve</button>
+                    }
+                    else if (a.AcknowledgedBy is not null)
+                    {
+                        <span class="mono quiet">by @a.AcknowledgedBy</span>
+                    }
+                </span>
+            </div>
+        }
+    </div>
+</div>
+
+<div class="grid dash-2">
+    <div class="plate setpoint @(Can(TwinRole.Operator) ? "" : "readonly")">
+        <h3>Set-point <small>every write passes ActionGuard + SafetyEnvelope and is audited</small></h3>
+        @{
+            var tag = SetpointTag;
+            var c = _host.Envelope.Find(tag);
+            double cur = _host.View.TryRead(tag, out var cv) ? cv : double.NaN;
+        }
+        <div class="sp-grid">
+            <label class="lbl">Well
+                <select class="input" @bind="_spWell">
+                    @foreach (var w in _snap.Wells) { <option value="@w.Id">@w.Id</option> }
+                </select>
+            </label>
+            <label class="lbl">Set-point
+                <select class="input" @bind="_spKind">
+                    <option value="CHOKE_SP">Choke (%)</option>
+                    <option value="ESP.FREQ_SP">ESP frequency (Hz)</option>
+                    <option value="RUN">Run command (stop = 0)</option>
+                </select>
+            </label>
+            <label class="lbl">New value
+                <input class="input" type="number" step="0.1" @bind="_spValue" disabled="@(!Can(TwinRole.Operator))" />
+            </label>
+            @if (Can(TwinRole.Engineer))
+            {
+                <label class="lbl">Guard mode
+                    <select class="input" @bind="_spMode"><option value="Check">Check (reject)</option><option value="Clamp">Clamp</option></select>
+                </label>
+            }
+        </div>
+        <div class="limits mono">
+            <span>tag <b>@tag</b></span>
+            <span>current <b>@N(cur, 2)</b> @c?.Unit</span>
+            @if (c is null) { <span class="txt-alarm">no constraint: writes rejected (fail-safe)</span> }
+            else
+            {
+                <span>limits <b>[@N(c.Min, 1), @N(c.Max, 1)]</b></span>
+                <span>max step <b>±@N(c.MaxStep, 1)</b></span>
+                <span>directions <b>@c.Directions</b></span>
+                @if (_host.Envelope.OverrideReason(tag) is { } ov) { <span class="txt-alarm">override: @ov</span> }
+            }
+        </div>
+        @{ var ils = _host.Envelope.InterlocksFor(tag); }
+        @if (ils.Count > 0)
+        {
+            <table class="data interlocks">
+                <thead><tr><th>Interlock</th><th>Monitored</th><th class="num">Value</th><th class="num">Trip</th><th>State</th></tr></thead>
+                @foreach (var il in ils)
+                {
+                    double m = _host.View.TryRead(il.MonitoredTag, out var mv) ? mv : double.NaN;
+                    bool trip = il.IsTripped(m);
+                    <tr class="@(trip ? "h-alarm" : "")"><td>@il.Name</td><td>@il.MonitoredTag</td><td class="num">@N(m, 1)</td>
+                        <td class="num">@(il.Comparison == InterlockComparison.Above ? ">" : "<") @N(il.Limit, 1)</td><td>@(trip ? $"TRIPPED (blocks {il.Blocks})" : "clear")</td></tr>
+                }
+            </table>
+        }
+        <div class="row" style="margin-top:10px">
+            @if (Can(TwinRole.Operator))
+            {
+                <button class="btn ghost" @onclick="Preview">Preview guard</button>
+                <button class="btn attention" @onclick="Write">Write set-point</button>
+            }
+            else
+            {
+                <span class="readonly-note">Viewer role: read-only. Set-point writes need Operator.</span>
+                <button class="btn ghost" @onclick="Preview">Preview guard</button>
+            }
+        </div>
+        @if (_decision is { } d)
+        {
+            <div class="decision v-@d.Verdict.ToLowerInvariant()">
+                <div class="k">@(d.Written ? "Written" : d.Allowed ? "Allowed (preview)" : "Rejected") · @d.Verdict · @d.Mode</div>
+                <div class="mono">@d.Tag requested @N(d.Requested, 2) · current @N(d.Current, 2)@(d.Allowed ? $" → {N(d.Value, 2)}" : "")</div>
+                <ul>@foreach (var r in d.Reasons) { <li>@r</li> }</ul>
+            </div>
+        }
+    </div>
+
+    <div class="grid trends">
+        @foreach (var svg in _trends)
+        {
+            <div class="plate chart">@((MarkupString)svg)</div>
+        }
+    </div>
+</div>
+
+<div class="grid dash-2">
+    <div class="plate">
+        <h3>Anomalies <small>streaming detectors (EWMA / z-score)</small></h3>
+        @if (_snap.Anomalies.Count == 0) { <p class="quiet">No anomalies detected.</p> }
+        <table class="data">
+            @foreach (var an in _snap.Anomalies.Take(10))
+            {
+                <tr><td>@an.Timestamp.ToString("HH:mm", CultureInfo.InvariantCulture)</td><td>@an.Tag</td><td class="num">@N(an.Value, 2)</td><td class="num">exp @N(an.Expected, 2)</td><td>@an.Detector</td><td>@an.WorkOrderId</td></tr>
+            }
+        </table>
+    </div>
+    <div class="plate">
+        <h3>Work orders <small>@_snap.WorkOrders.Count recent</small></h3>
+        @if (_snap.WorkOrders.Count == 0) { <p class="quiet">No work orders.</p> }
+        <table class="data">
+            @foreach (var wo in _snap.WorkOrders.Take(10))
+            {
+                <tr>
+                    <td>@wo.Id</td><td>@wo.AssetId</td><td>@wo.Title</td><td>@wo.Priority</td><td>@wo.Status</td>
+                    @if (Can(TwinRole.Engineer))
+                    {
+                        <td>@if (Next(wo.Status) is { } nx) { <button class="btn ghost small" @onclick="() => Advance(wo.Id, nx)">→ @nx</button> }</td>
+                    }
+                </tr>
+            }
+        </table>
+        @if (Can(TwinRole.Engineer))
+        {
+            <div class="wo-new">
+                <select class="input" @bind="_woAsset">
+                    @foreach (var a in _host.Runtime.Assets.All.Where(a => a.Level == AssetLevel.EquipmentUnit).OrderBy(a => a.Id)) { <option value="@a.Id">@a.Id</option> }
+                </select>
+                <input class="input" placeholder="Work order title" @bind="_woTitle" />
+                <select class="input" @bind="_woPriority">
+                    @foreach (var p in Enum.GetValues<WorkOrderPriority>()) { <option value="@p">@p</option> }
+                </select>
+                <button class="btn small" @onclick="CreateWo">Create</button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+
+    private static readonly SvgRenderer Renderer = new(ChartTheme.Hmi);
+    private FieldHost? _host;
+    private TwinActor? _actor;
+    private FieldSnapshotDto? _snap;
+    private List<string> _trends = [];
+    private DateTime _lastRender, _lastTrend;
+    private string? _message;
+    private bool _messageOk;
+    private string _spWell = "WELL-01", _spKind = "CHOKE_SP", _spMode = "Check";
+    private double _spValue = 50;
+    private GuardDecisionDto? _decision;
+    private string _woAsset = "SEP-01", _woTitle = "";
+    private WorkOrderPriority _woPriority = WorkOrderPriority.Medium;
+
+    private string SetpointTag => $"{_spWell}.{_spKind}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (AuthState is not null) _actor = TwinActor.FromPrincipal((await AuthState).User);
+        if (_host is not null && string.Equals(_host.Id, Id, StringComparison.OrdinalIgnoreCase)) return;
+        if (_host is not null) _host.SnapshotPublished -= OnSnapshot;
+        _host = Registry.Find(Id);
+        _decision = null;
+        if (_host is null) return;
+        _snap = _host.Latest;
+        _spWell = _snap?.Wells.FirstOrDefault()?.Id ?? "WELL-01";
+        _spValue = Math.Round(_host.View.TryRead(SetpointTag, out var v) ? v : 50, 1);
+        BuildTrends();
+        _host.SnapshotPublished += OnSnapshot;
+    }
+
+    private bool Can(TwinRole r) => _actor?.Has(r) == true;
+
+    private void OnSnapshot(FieldHost h, FieldSnapshotDto s)
+    {
+        _snap = s;
+        var now = DateTime.UtcNow;
+        if (now - _lastRender < TimeSpan.FromMilliseconds(500)) return;
+        _lastRender = now;
+        _ = InvokeAsync(() =>
+        {
+            if (now - _lastTrend > TimeSpan.FromSeconds(2)) BuildTrends();
+            StateHasChanged();
+        });
+    }
+
+    private void BuildTrends()
+    {
+        if (_host is null) return;
+        _lastTrend = DateTime.UtcNow;
+        var to = _host.Runtime.Now;
+        var from = to.AddMinutes(-30);
+        int wells = _host.Options.WellCount;
+        _trends =
+        [
+            Trend("Field oil rate", "bbl/d", from, to, [("FIELD.QO", "Actual"), ("FIELD.QO_POTENTIAL", "Potential")]),
+            Trend("ESP motor current", "A", from, to, [.. Enumerable.Range(1, wells).Select(i => ($"WELL-{i:00}.ESP.AMPS", $"W{i:00}"))]),
+            Trend("Wellhead pressure", "psi", from, to, [.. Enumerable.Range(1, wells).Select(i => ($"WELL-{i:00}.WHP", $"W{i:00}"))]),
+            Trend("Separator level", "%", from, to, [("SEP-01.LEVEL", "Level")]),
+        ];
+    }
+
+    private string Trend(string title, string unit, DateTime from, DateTime to, (string Tag, string Label)[] tags)
+    {
+        var c = new Chart { Title = title, Height = 230, Width = 520, XAxis = new Axis("minutes ago"), YAxis = new Axis(unit) };
+        foreach (var (tag, label) in tags)
+        {
+            if (!_host!.Runtime.Historian.IsRegistered(tag)) continue;
+            var s = _host.Runtime.Historian.ReadPlot(tag, from, to, 200);
+            if (s.Length == 0) continue;
+            c.Add(new Series(label, [.. s.Select(x => -(to - x.Time).TotalMinutes)], [.. s.Select(x => x.Value)]) { StrokeWidth = 1.5 });
+        }
+        return Renderer.Render(c);
+    }
+
+    private void SelectWell(string id)
+    {
+        _spWell = id;
+        _spValue = Math.Round(_host!.View.TryRead(SetpointTag, out var v) ? v : _spValue, 1);
+    }
+
+    // ---- actions: FieldHost re-checks the role and records the audit trail
+    private void Run(Func<string> action)
+    {
+        try { _message = action(); _messageOk = true; }
+        catch (Exception ex) when (ex is TwinForbiddenException or ArgumentException or InvalidOperationException or NotSupportedException or KeyNotFoundException)
+        {
+            _message = ex.Message; _messageOk = false;
+        }
+    }
+
+    private void Ack(string alarmId) => Run(() => _host!.AcknowledgeAlarm(_actor!, alarmId) ? $"Alarm {alarmId} acknowledged by {_actor!.Name}." : "Alarm no longer needs acknowledgement.");
+    private void AckAll() => Run(() => $"{_host!.AcknowledgeAll(_actor!)} alarm(s) acknowledged by {_actor!.Name}.");
+    private void Shelve(string alarmId) => Run(() => _host!.ShelveAlarm(_actor!, alarmId, TimeSpan.FromMinutes(60), "shelved from HMI") ? $"Alarm {alarmId} shelved for 60 min." : "Unknown alarm.");
+
+    private GuardMode Mode => _spMode == "Clamp" ? GuardMode.Clamp : GuardMode.Check;
+
+    private void Preview()
+    {
+        if (_actor is null) return;
+        Run(() => { _decision = _host!.PreviewSetpoint(_actor, SetpointTag, _spValue, Mode); return $"Guard preview: {_decision.Verdict}."; });
+    }
+
+    private async Task Write()
+    {
+        if (_actor is null) return;
+        try
+        {
+            _decision = await _host!.WriteSetpointAsync(_actor, SetpointTag, _spValue, Mode, "HMI set-point panel");
+            _messageOk = _decision.Allowed;
+            _message = _decision.Allowed ? $"{SetpointTag} {(_decision.Written ? "written" : "unchanged")}: {N(_decision.Value, 2)}." : $"{SetpointTag} rejected by the guard.";
+        }
+        catch (Exception ex) when (ex is TwinForbiddenException or ArgumentException) { _message = ex.Message; _messageOk = false; }
+    }
+
+    private void SetMode(ChangeEventArgs e) => Run(() =>
+    {
+        var m = Enum.Parse<AutonomyMode>(e.Value?.ToString() ?? "Advisory");
+        _host!.SetAutonomyMode(_actor!, m);
+        return $"Autonomy mode set to {m}.";
+    });
+
+    private void TogglePermissive() => Run(() =>
+    {
+        bool p = !_host!.Envelope.Permissive;
+        _host.SetPermissive(_actor!, p);
+        return p ? "Automation permissive granted." : "Automation permissive revoked: every write is rejected.";
+    });
+
+    private void Inject(DemoScenario s, int target) => Run(() => { _host!.InjectFault(_actor!, s, target, 1); return $"Fault {s} injected."; });
+    private void ClearFaults() => Run(() => { _host!.ClearFaults(_actor!); return "Faults cleared."; });
+
+    private async Task StartStop()
+    {
+        try
+        {
+            if (_host!.Status is FieldStatus.Running or FieldStatus.Starting) await _host.StopAsync(_actor!);
+            else await _host.StartAsync(_actor!);
+            _message = $"Field {_host.Status}."; _messageOk = true;
+        }
+        catch (TwinForbiddenException ex) { _message = ex.Message; _messageOk = false; }
+    }
+
+    private void CreateWo() => Run(() =>
+    {
+        var wo = _host!.CreateWorkOrder(_actor!, _woAsset, _woTitle, WorkOrderType.Corrective, _woPriority, "Raised from the TwinHub HMI");
+        _woTitle = "";
+        return $"Work order {wo.Id} created.";
+    });
+
+    private void Advance(string id, WorkOrderStatus to) => Run(() => $"{id} → {_host!.TransitionWorkOrder(_actor!, id, to).Status}.");
+
+    private static WorkOrderStatus? Next(string status) => Enum.Parse<WorkOrderStatus>(status) switch
+    {
+        WorkOrderStatus.Requested => WorkOrderStatus.Approved,
+        WorkOrderStatus.Approved => WorkOrderStatus.InProgress,
+        WorkOrderStatus.InProgress => WorkOrderStatus.Completed,
+        WorkOrderStatus.Completed => WorkOrderStatus.Closed,
+        _ => null,
+    };
+
+    // ---- formatting
+    private static string N(double? v, int d) => v is { } x && double.IsFinite(x) ? x.ToString("N" + d, CultureInfo.InvariantCulture) : "—";
+    private static string N(double v, int d) => N((double?)v, d);
+    private static string Prio(string p) => p switch { "Critical" or "High" => "p1", "Medium" => "p2", _ => "p3" };
+    private static string State(AlarmDto a) => a.State switch
+    {
+        "ActiveUnacked" => "UNACK",
+        "ActiveAcked" => $"ACK {a.AcknowledgedBy}",
+        "ReturnedUnacked" => "RTN UNACK",
+        _ => a.State.ToUpperInvariant(),
+    };
+    private static string KpiState(KpiDto k) => k.Name switch
+    {
+        "Production efficiency" when k.Value < 85 => "warn",
+        "Production efficiency" => "good",
+        "Compressor uptime" when k.Value < 95 => "warn",
+        "Flaring intensity" when k.Value > 5 => "warn",
+        _ => "",
+    };
+
+    public void Dispose()
+    {
+        if (_host is not null) _host.SnapshotPublished -= OnSnapshot;
+    }
+}

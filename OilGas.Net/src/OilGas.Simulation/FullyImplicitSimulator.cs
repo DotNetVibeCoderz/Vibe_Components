@@ -101,6 +101,7 @@ public sealed class FullyImplicitSimulator : ICoupledReservoirModel
         _g = grid; _rock = rock; _pvt = pvt; _kr = relPerm; _opt = options ?? new FullyImplicitOptions();
         _solver = solver ?? new BiCgStabSolver();
         _n = grid.CellCount; _nw = wells.Count; _nu = 2 * _n + _nw;
+        (_solver as IBlockStructureAware)?.SetBlockStructure(2, _n);
         if (poreVolumeMultipliers is not null && poreVolumeMultipliers.Length != _n)
             throw new ArgumentException("One pore-volume multiplier per cell is required.", nameof(poreVolumeMultipliers));
         double[] A() => new double[_n];

@@ -6,18 +6,24 @@ namespace OilGas.Interop.Formats.Dwsim;
 
 /// <summary>
 /// Reads and writes the flowsheet subset of DWSIM simulation files: plain XML (<c>.dwxml</c>) or the zipped form (<c>.dwxmz</c>,
-/// a zip archive holding one XML document). Layout assumed (DWSIM 6.x/8.x <c>DWSIM_Simulation_Data</c>):
+/// a zip archive holding the XML document, plus a small database file in recent versions). The layout was validated against real
+/// DWSIM 5.x–8.x sample files (root <c>DWSIM_Simulation_Data</c>):
 /// <list type="bullet">
-/// <item><c>GeneralInfo/BuildVersion</c>; <c>Compounds/Compound/Name</c>; <c>PropertyPackages/PropertyPackage/Tag</c>.</item>
+/// <item><c>GeneralInfo/BuildVersion</c>; <c>Settings/SimulationName</c>; <c>Compounds/Compound/{Name, CAS_Number, Formula}</c>;
+/// <c>PropertyPackages/PropertyPackage/{ComponentName, Tag}</c>.</item>
 /// <item><c>SimulationObjects/SimulationObject</c> with <c>Type</c> (.NET type name) and <c>Name</c> (object id). Material streams carry
-/// <c>Phases/Phase</c> (phase id 0 / "Mixture" = overall) with <c>Compounds/Compound/{Name, MoleFraction, MassFraction}</c> and
-/// <c>Properties/{temperature [K], pressure [Pa], massflow [kg/s], molarflow [mol/s]}</c>. Unit operations carry scalar specs as child
-/// elements (e.g. <c>OutletPressure</c>, <c>DeltaP</c> [Pa], <c>OutletTemperature</c> [K], <c>Eficiencia</c>/<c>AdiabaticEfficiency</c> [%]).</item>
-/// <item><c>GraphicObjects/GraphicObject</c> with <c>Name</c> (id), <c>Tag</c>, <c>ObjectType</c> and
+/// <c>Phases/Phase</c> (ID 0 / "Mixture" = overall). A real phase holds <c>Compounds</c> and <c>Properties</c> twice: once as a
+/// type-name text element and once with the data; the element with children is used. Compounds give
+/// <c>{Name, MoleFraction, MassFraction}</c>, properties <c>{temperature [K], pressure [Pa], massflow [kg/s], molarflow [mol/s]}</c>.
+/// Unit operations carry scalar specs as child elements (<c>CalcMode</c>, <c>OutletPressure</c>, <c>POut</c>/<c>Pout</c>, <c>DeltaP</c> [Pa],
+/// <c>OutletTemperature</c> [K], <c>DeltaQ</c> [kW], <c>Eficiencia</c>/<c>AdiabaticEfficiency</c> [%], heat exchanger
+/// <c>CalculationMode</c>/<c>HotSideOutletTemperature</c>/<c>ColdSideOutletTemperature</c>/<c>OverallCoefficient</c>/<c>Area</c>,
+/// splitter <c>SplitRatios/SplitRatio</c>). DWSIM saves solved values too, so a spec can fall back on the solved value.</item>
+/// <item><c>GraphicObjects/GraphicObject</c> with <c>Name</c> (id), <c>Tag</c> (the label shown on the flowsheet), <c>ObjectType</c> and
 /// <c>InputConnectors</c>/<c>OutputConnectors</c> holding <c>Connector</c> elements with the attributes <c>IsAttached</c>,
 /// <c>AttachedFromObjID</c>/<c>AttachedFromConnIndex</c> (inputs) and <c>AttachedToObjID</c>/<c>AttachedToConnIndex</c> (outputs).</item>
 /// </list>
-/// Element names are matched case-insensitively so minor schema variations are tolerated.
+/// Element names are matched case-insensitively.
 /// </summary>
 public static class DwsimXml
 {
@@ -63,13 +69,19 @@ public static class DwsimXml
             BuildVersion = Child(root, "GeneralInfo") is { } gi ? Text(gi, "BuildVersion") ?? "" : "",
         };
         if (Child(root, "FlowsheetInfo") is { } fi) doc.Title = Text(fi, "Title") ?? Text(fi, "Name") ?? "";
+        if (string.IsNullOrEmpty(doc.Title) && Child(root, "Settings") is { } st && Text(st, "SimulationName") is { Length: > 0 } sn && sn != "simulation_title")
+            doc.Title = sn;
         if (string.IsNullOrEmpty(doc.Title) && Child(root, "GeneralInfo") is { } gi2) doc.Title = Text(gi2, "Title") ?? "";
 
         foreach (var c in Children(Child(root, "Compounds"), "Compound"))
-            if ((Text(c, "Name") ?? Text(c, "ComponentName") ?? (string?)c.Attribute("Name")) is { Length: > 0 } nm && !doc.Compounds.Contains(nm))
+            if ((NonEmpty(Text(c, "Name")) ?? NonEmpty(Text(c, "ComponentName")) ?? (string?)c.Attribute("Name")) is { Length: > 0 } nm && !doc.Compounds.Contains(nm))
+            {
                 doc.Compounds.Add(nm);
+                if (NonEmpty(Text(c, "CAS_Number")) is { } cas) doc.CompoundCas[nm] = cas;
+                if (NonEmpty(Text(c, "Formula")) is { } formula) doc.CompoundFormulas[nm] = formula;
+            }
         foreach (var pp in Children(Child(root, "PropertyPackages"), "PropertyPackage"))
-            doc.PropertyPackages.Add(Text(pp, "Tag") ?? Text(pp, "ComponentName") ?? Text(pp, "Name") ?? "");
+            doc.PropertyPackages.Add(NonEmpty(Text(pp, "ComponentName")) ?? NonEmpty(Text(pp, "Tag")) ?? Text(pp, "Name") ?? "");
 
         // graphic objects: tags, object types and connectors
         var tags = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -105,7 +117,7 @@ public static class DwsimXml
             var u = new DwsimUnitOperation { Id = id, Tag = tag, Kind = kind, TypeName = type.Length > 0 ? type : objType };
             foreach (var e in so.Elements())
                 if (!e.HasElements && e.Name.LocalName is not ("Type" or "Name")) u.Properties[e.Name.LocalName] = e.Value.Trim();
-            if (Child(so, "Ratios") is { HasElements: true } ratios)
+            if ((Data(so, "SplitRatios") ?? Data(so, "Ratios")) is { } ratios)
                 u.Properties["Ratios"] = string.Join(";", ratios.Elements().Select(x => x.Value.Trim()));
             units[id] = u;
             if (kind != DwsimUnitKind.Unknown) doc.UnitOperations.Add(u);
@@ -153,16 +165,16 @@ public static class DwsimXml
                                              string.Equals(Text(p, "Name") ?? Text(p, "ComponentName"), "Mixture", StringComparison.OrdinalIgnoreCase))
                   ?? phases.FirstOrDefault();
         if (mix is null) return s;
-        if (Child(mix, "Properties") is { } pr)
+        if (Data(mix, "Properties") is { } pr)
         {
             s.TemperatureK = Num(pr, "temperature");
             s.PressurePa = Num(pr, "pressure");
             s.MassFlowKgPerS = Num(pr, "massflow");
             s.MolarFlowMolPerS = Num(pr, "molarflow");
         }
-        foreach (var c in Children(Child(mix, "Compounds"), "Compound"))
+        foreach (var c in Children(Data(mix, "Compounds"), "Compound"))
         {
-            var name = Text(c, "Name") ?? (string?)c.Attribute("Name");
+            var name = NonEmpty(Text(c, "Name")) ?? NonEmpty(Text(c, "ComponentName")) ?? (string?)c.Attribute("Name");
             if (string.IsNullOrEmpty(name)) continue;
             if (Num(c, "MoleFraction") is { } x) s.MoleFractions[name] = x;
             if (Num(c, "MassFraction") is { } w) s.MassFractions[name] = w;
@@ -187,6 +199,7 @@ public static class DwsimXml
                 case "COOLER": return DwsimUnitKind.Cooler;
                 case "HEATEXCHANGER": return DwsimUnitKind.HeatExchanger;
                 case "VESSEL": case "SEPARATOR": case "GASLIQUIDSEPARATOR": return DwsimUnitKind.Separator;
+                case "RECYCLE": case "OT_RECYCLE": return DwsimUnitKind.Recycle;
             }
         return DwsimUnitKind.Unknown;
     }
@@ -217,9 +230,14 @@ public static class DwsimXml
                 new XElement("SavedOn", "2026-01-01T00:00:00"),
                 new XElement("Title", doc.Title),
                 new XElement("Comment", "Exported by OilGas.Net (Gravicode Studios, led by Kang Fadhil)")),
-            new XElement("Compounds", doc.Compounds.Select(c => new XElement("Compound", new XElement("Name", c)))),
+            new XElement("Settings", new XElement("SimulationName", doc.Title)),
+            new XElement("Compounds", doc.Compounds.Select(c => new XElement("Compound",
+                new XElement("Type", "DWSIM.Thermodynamics.BaseClasses.ConstantProperties"),
+                new XElement("CAS_Number", doc.CompoundCas.GetValueOrDefault(c) ?? ""), new XElement("Formula", doc.CompoundFormulas.GetValueOrDefault(c) ?? ""),
+                new XElement("Name", c)))),
             new XElement("PropertyPackages", (doc.PropertyPackages.Count > 0 ? doc.PropertyPackages : ["Peng-Robinson (PR)"])
-                .Select(p => new XElement("PropertyPackage", new XElement("Tag", p), new XElement("Type", "DWSIM.Thermodynamics.PropertyPackages.PengRobinsonPropertyPackage")))));
+                .Select((p, i) => new XElement("PropertyPackage", new XElement("ID", $"PP-{i + 1}"), new XElement("Type", "DWSIM.Thermodynamics.PropertyPackages.PengRobinson"),
+                    new XElement("ComponentName", p), new XElement("Tag", $"PP_{i + 1}")))));
 
         var sims = new XElement("SimulationObjects");
         var gfx = new XElement("GraphicObjects");
@@ -234,8 +252,8 @@ public static class DwsimXml
         int pos = 0;
         foreach (var s in doc.Streams)
         {
-            var mixture = new XElement("Phase", new XAttribute("ID", 0),
-                new XElement("ID", 0), new XElement("Name", "Mixture"),
+            var mixture = new XElement("Phase",
+                new XElement("ID", 0), new XElement("ComponentName", "Mixture"), new XElement("Name", "Mixture"),
                 new XElement("Compounds", doc.Compounds.Select(c => new XElement("Compound",
                     new XElement("Name", c),
                     new XElement("MoleFraction", F(s.MoleFractions.GetValueOrDefault(c))),
@@ -244,6 +262,7 @@ public static class DwsimXml
                     Opt("temperature", s.TemperatureK), Opt("pressure", s.PressurePa), Opt("massflow", s.MassFlowKgPerS), Opt("molarflow", s.MolarFlowMolPerS)));
             sims.Add(new XElement("SimulationObject",
                 new XElement("Type", "DWSIM.Thermodynamics.Streams.MaterialStream"),
+                new XElement("ComponentName", s.Id),
                 new XElement("Name", s.Id),
                 new XElement("Phases", mixture)));
             var inConn = new XElement("InputConnectors", Connector("ConIn", producedBy.TryGetValue(s.Id, out var p) ? (p.Unit, p.Port) : null, true));
@@ -253,11 +272,16 @@ public static class DwsimXml
         foreach (var u in doc.UnitOperations)
         {
             var (type, objType) = TypeNames(u.Kind);
-            var so = new XElement("SimulationObject", new XElement("Type", u.TypeName.Contains('.') ? u.TypeName : type), new XElement("Name", u.Id));
+            var so = new XElement("SimulationObject", new XElement("Type", u.TypeName.Contains('.') ? u.TypeName : type),
+                new XElement("ComponentName", u.Id), new XElement("Name", u.Id));
             foreach (var (k, v) in u.Properties)
             {
-                if (k == "Ratios") so.Add(new XElement("Ratios", v.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(r => new XElement("Item", r))));
-                else so.Add(new XElement(k, v));
+                if (k == "Ratios")
+                {
+                    so.Add(new XElement("OperationMode", "SplitRatios"));
+                    so.Add(new XElement("SplitRatios", v.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(r => new XElement("SplitRatio", r))));
+                }
+                else if (k is not ("ComponentName" or "OperationMode")) so.Add(new XElement(k, v));
             }
             sims.Add(so);
             var inConn = new XElement("InputConnectors", u.InletIds.Select((s, k) => Connector("ConIn", s is null ? null : (s, 0), true)));
@@ -276,7 +300,7 @@ public static class DwsimXml
 
     private static XElement Connector(string connType, (string Obj, int Port)? link, bool input)
     {
-        var c = new XElement("Connector", new XAttribute("IsAttached", link is null ? "False" : "True"), new XAttribute("ConnType", connType));
+        var c = new XElement("Connector", new XAttribute("IsAttached", link is null ? "false" : "true"), new XAttribute("ConnType", connType));
         if (input)
             c.Add(new XAttribute("AttachedFromObjID", link?.Obj ?? ""), new XAttribute("AttachedFromConnIndex", link?.Port.ToString(Inv) ?? ""),
                 new XAttribute("AttachedFromEnergyConn", "False"));
@@ -299,6 +323,7 @@ public static class DwsimXml
         DwsimUnitKind.Cooler => ("DWSIM.UnitOperations.UnitOperations.Cooler", "Cooler"),
         DwsimUnitKind.HeatExchanger => ("DWSIM.UnitOperations.UnitOperations.HeatExchanger", "HeatExchanger"),
         DwsimUnitKind.Separator => ("DWSIM.UnitOperations.UnitOperations.Vessel", "Vessel"),
+        DwsimUnitKind.Recycle => ("DWSIM.UnitOperations.SpecialOps.Recycle", "OT_Recycle"),
         _ => ("Unknown", "Unknown"),
     };
 
@@ -311,6 +336,12 @@ public static class DwsimXml
         e is null ? [] : e.Elements().Where(x => string.Equals(x.Name.LocalName, name, StringComparison.OrdinalIgnoreCase));
 
     private static string? Text(XElement e, string name) => Child(e, name)?.Value.Trim();
+
+    /// <summary>First child with the given name that has child elements (real files repeat Compounds/Properties as a type-name text element).</summary>
+    private static XElement? Data(XElement? e, string name) =>
+        Children(e, name).FirstOrDefault(x => x.HasElements);
+
+    private static string? NonEmpty(string? s) => string.IsNullOrWhiteSpace(s) ? null : s;
 
     private static double? Num(XElement e, string name) => Parse(Text(e, name));
 

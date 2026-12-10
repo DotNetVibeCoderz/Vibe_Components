@@ -9,8 +9,8 @@ namespace OilGas.XrViewer;
 /// <summary>
 /// Loads a twin scene into ThreeNet and presents it either in a desktop window (orbit camera) or through a
 /// <see cref="StereoRig"/> (two off-axis eye cameras at the headset's recommended per-eye resolution).
-/// ThreeNet 0.12.3 discovers OpenXR runtimes/headsets (<see cref="XrRuntime.Probe"/>) but does not yet submit
-/// frames to an XR swapchain, so the stereo path shows a side-by-side mirror in the window.
+/// With a headset and ThreeNet 0.13+, <see cref="TryRunHeadset"/> renders straight into the OpenXR swapchain
+/// (<see cref="XrSession"/>); otherwise the stereo path shows a side-by-side mirror in the window.
 /// </summary>
 internal sealed class TwinViewer : IDisposable
 {
@@ -143,6 +143,56 @@ internal sealed class TwinViewer : IDisposable
     }
 
     private void _orbitAutoOff() => _orbit.AutoRotate = false;
+
+    // ------------------------------------------------------------------ headset (ThreeNet >= 0.13 XrSession)
+    /// <summary>
+    /// Renders the twin to an OpenXR headset (D3D12 or Vulkan swapchain). Returns false, without side effects
+    /// beyond a console message, when no session can be created, so the caller can fall back to a window.
+    /// </summary>
+    public bool TryRunHeadset()
+    {
+        _feed.WarmUpAsync().GetAwaiter().GetResult();
+        LoadScene(TwinScenes.Build(_key, _feed.WellCount));
+        if (!XrSession.TryCreate(_scene!, new XrSessionOptions(), out var session, out var message) || session is null)
+        {
+            Console.WriteLine($"Headset session unavailable ({message}); falling back to the window.");
+            return false;
+        }
+
+        using (session)
+        {
+            var info = session.Info;
+            Console.WriteLine($"Headset: {info.RuntimeName} / {info.SystemName}, {info.Graphics}, {info.EyeWidth}x{info.EyeHeight} per eye, {info.BlendMode} blend");
+            Console.WriteLine("Rendering to the headset. Press Ctrl+C to quit.");
+            _feed.Start(TimeSpan.FromSeconds(2));
+            Console.CancelKeyPress += (_, e) => { e.Cancel = true; session.RequestExit(); };
+
+            // The reference-space origin sits where the desktop orbit camera would be, so the user starts
+            // with the same overview and walks/looks around at real-world scale from there.
+            var origin = _scene!.CreateNode(null!, "xr-origin");
+            _orbit.AutoRotate = false;
+            _orbit.Apply(origin);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            while (!session.ShouldExit)
+            {
+                var state = session.PollEvents();
+                if (!session.IsRunning)
+                {
+                    Thread.Sleep(state == XrSessionState.Idle ? 100 : 10);
+                    continue;
+                }
+                _scene.PollStreaming();
+                Refresh();
+                session.TryRenderFrame(origin);   // blocks in xrWaitFrame, so this loop runs at the display rate
+                if (clock.Elapsed.TotalSeconds >= 30)
+                {
+                    clock.Restart();
+                    Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] session {state}");
+                }
+            }
+        }
+        return true;
+    }
 
     // ------------------------------------------------------------------ window
     public void RunWindow()

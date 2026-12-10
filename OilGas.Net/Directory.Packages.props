@@ -15,9 +15,9 @@
     <PackageVersion Include="Avalonia.Headless" Version="12.2.1" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="System.CommandLine" Version="2.0.12" />
-    <PackageVersion Include="ThreeNet" Version="0.12.3" />
+    <PackageVersion Include="ThreeNet" Version="0.13.1" />
     <PackageVersion Include="Svg.Controls.Skia.Avalonia" Version="12.0.0.17" />
-    <PackageVersion Include="ThreeNet.Avalonia" Version="0.12.3" />
+    <PackageVersion Include="ThreeNet.Avalonia" Version="0.13.1" />
     <!-- Phase 4: DotNetVibeCoderz ecosystem integrations, RL and mobile -->
     <PackageVersion Include="Gravicode.RLNet" Version="0.3.0" />
     <PackageVersion Include="GeoPandas.Net" Version="0.5.0" />

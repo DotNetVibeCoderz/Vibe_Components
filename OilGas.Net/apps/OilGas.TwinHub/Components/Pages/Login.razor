@@ -1,0 +1,93 @@
+@page "/login"
+@layout LoginLayout
+@attribute [AllowAnonymous]
+@attribute [ExcludeFromInteractiveRouting]
+@inject UserStore Users
+@inject AuditTrail Audit
+@inject NavigationManager Nav
+@inject FieldRegistry Registry
+
+<PageTitle>Sign in · OilGas.Net TwinHub</PageTitle>
+
+<div class="login">
+    <section class="login-plate plate">
+        <div class="brand">
+            <img src="img/icon.png" alt="" />
+            <div><strong>TwinHub</strong><span>OilGas.Net hosted digital twin</span></div>
+        </div>
+        <div class="tag"><b>HMI</b> Operator console sign-in</div>
+        <h1>Sign in</h1>
+
+        @if (_error is not null)
+        {
+            <div class="readout alarm" role="alert" style="margin:10px 0"><div class="k">Sign-in refused</div>@_error</div>
+        }
+
+        <EditForm Model="Input" method="post" OnValidSubmit="SignInAsync" FormName="login">
+            <DataAnnotationsValidator />
+            <label class="lbl" for="user">User name</label>
+            <InputText id="user" class="input wide" @bind-Value="Input!.UserName" autocomplete="username" autofocus />
+            <label class="lbl" for="pw">Password</label>
+            <InputText id="pw" type="password" class="input wide" @bind-Value="Input!.Password" autocomplete="current-password" />
+            <input type="hidden" name="Input.ReturnUrl" value="@(Input?.ReturnUrl ?? ReturnUrl)" />
+            <button class="btn attention wide" type="submit">Sign in</button>
+        </EditForm>
+
+        <p class="fine">Roles: <b>Viewer</b> reads · <b>Operator</b> acknowledges alarms and writes set-points inside the safety envelope ·
+            <b>Engineer</b> changes the envelope, autonomy mode and work orders · <b>Admin</b> manages users and fault injection.</p>
+    </section>
+
+    <aside class="login-side">
+        <div class="tag"><b>@Registry.Fields.Count</b> hosted fields</div>
+        @foreach (var f in Registry.Fields)
+        {
+            <div class="mini-field">
+                <span class="lamp @(f.Status == FieldStatus.Running ? (f.Latest?.Health ?? "normal").ToLowerInvariant() : "offline")"></span>
+                <strong>@f.Name</strong>
+                <span class="mono">@f.Options.Kind · @f.Options.WellCount wells · @f.Status</span>
+            </div>
+        }
+        <p class="fine">@OilGasInfo.CreditEn<br /><span lang="id">@OilGasInfo.CreditId</span></p>
+    </aside>
+</div>
+
+@code {
+    [CascadingParameter] private HttpContext HttpContext { get; set; } = default!;
+    [SupplyParameterFromQuery] private string? ReturnUrl { get; set; }
+    [SupplyParameterFromForm] private LoginModel? Input { get; set; }
+    private string? _error;
+
+    public sealed class LoginModel
+    {
+        [System.ComponentModel.DataAnnotations.Required] public string UserName { get; set; } = "";
+        [System.ComponentModel.DataAnnotations.Required] public string Password { get; set; } = "";
+        public string? ReturnUrl { get; set; }
+    }
+
+    protected override void OnInitialized() => Input ??= new();
+
+    /// <summary>Only local paths are accepted as return URLs (no open redirects).</summary>
+    public static string SafeReturnUrl(string? url) =>
+        !string.IsNullOrEmpty(url) && url.StartsWith('/') && !url.StartsWith("//") && !url.StartsWith("/\\") && !url.StartsWith("/login", StringComparison.OrdinalIgnoreCase) ? url : "/";
+
+    private async Task SignInAsync()
+    {
+        var result = Users.SignIn(Input!.UserName, Input.Password, out var user);
+        if (result != SignInResult.Success || user is null)
+        {
+            Audit.Record(Input.UserName, "-", null, null, "auth.login", Input.UserName, result.ToString(), false);
+            _error = result switch
+            {
+                SignInResult.LockedOut => "Too many failed attempts. Try again in a few minutes.",
+                SignInResult.Disabled => "This account is disabled.",
+                _ => "Invalid user name or password.",
+            };
+            return;
+        }
+        // posted hidden field first, then the query string; anything non-local falls back to "/"
+        var target = SafeReturnUrl(string.IsNullOrWhiteSpace(Input.ReturnUrl) ? ReturnUrl : Input.ReturnUrl);
+        await HttpContext.SignInHmiAsync(user, target);
+        Audit.Record(user.UserName, user.Role.ToString(), null, null, "auth.login", user.UserName, "HMI sign-in");
+        Nav.NavigateTo(target, forceLoad: true);
+    }
+}

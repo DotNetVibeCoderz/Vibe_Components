@@ -1,0 +1,10 @@
+@page "/Error"
+@using System.Diagnostics
+<PageTitle>Error · TwinHub</PageTitle>
+<div class="plate"><div class="tag"><b>500</b> Error</div><h2>Something went wrong</h2>
+@if (!string.IsNullOrEmpty(RequestId)) { <p class="mono">Request ID: @RequestId</p> }</div>
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+    private string? RequestId { get; set; }
+    protected override void OnInitialized() => RequestId = Activity.Current?.Id ?? HttpContext?.TraceIdentifier;
+}

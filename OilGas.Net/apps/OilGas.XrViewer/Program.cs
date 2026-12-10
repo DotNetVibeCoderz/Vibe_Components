@@ -34,6 +34,7 @@ internal static class Program
                   --scene RS-220|DR-110|EX-440|field   scene to load (default: field = live facility layout)
                   --desktop                           force the desktop window (orbit camera), skip OpenXR
                   --stereo                            force the StereoRig side-by-side mirror without a headset
+                  --headset                           try an OpenXR headset session even if the probe found none
                   --screenshot file.png               render offscreen, save a PNG and exit
                   --width N --height N                window / screenshot size (default 1600x900)
                   --probe                             print the OpenXR probe result and exit
@@ -67,6 +68,8 @@ internal static class Program
                 Console.WriteLine($"Saved {Path.GetFullPath(path)}");
                 return 0;
             }
+            bool tryHeadset = !options.ForceDesktop && !options.ForceStereo && (xr.HeadsetFound || args.Contains("--headset"));
+            if (tryHeadset && viewer.TryRunHeadset()) return 0;
             viewer.RunWindow();
             return 0;
         }

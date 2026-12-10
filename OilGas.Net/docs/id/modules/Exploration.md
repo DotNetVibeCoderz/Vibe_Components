@@ -15,7 +15,7 @@
 - **Pembaca SEG-D** (tata letak umum rev 1/2/3): general header blok #1/#2 (BCD), scan type header / channel set descriptor, header trace demultiplexed beserta ekstensinya, dekode sampel untuk format 8058/8038/8036.
 - **Geometri survei**: transformasi afin IL/XL ↔ koordinat dunia XY dari origin, azimut dan ukuran bin, atau hasil fitting dari header trace; sudut-sudut survei, luas bin, orientasi (handedness).
 - **Statistik header trace** (rentang, jumlah lintasan unik, uji keteraturan).
-- **`ISeismicVolumeSource`** dengan implementasi SEG-Y dan in-memory, serta placeholder untuk OpenVDS dan ZGY.
+- **`ISeismicVolumeSource`** dengan implementasi SEG-Y dan in-memory, reader/writer ZGY native (`ZgyVolumeSource`), serta adaptor OpenVDS (jalur ekspor SEG-Y atau `IVdsBridge`).
 
 ## Mulai cepat
 
@@ -68,11 +68,65 @@ Console.WriteLine($"{il:F1}/{xl:F1}  {vol.InlineCount}×{vol.CrosslineCount}  az
 | `SegDReader.Read(path atau bytes)` → `General`, `ChannelSets`, `Traces`, `ReadTrace(i)` | SEG-D |
 | `ISeismicVolumeSource`: `InMemoryVolumeSource`, `SegyVolumeSource`, `OpenVdsVolumeSource`, `ZgyVolumeSource` | Sumber volume |
 
-**Keterbatasan:** trace SEG-Y diasumsikan berpanjang tetap (trace panjang-variabel rev2 belum didukung). SEG-D: format multiplexed serta sampel 8015/8022/8024/8042/8044/8048 tidak didekode (header tetap dibaca), header variabel extended rev3 dan general trailer tidak diinterpretasikan, dan hanya record pertama yang diparsing. OpenVDS dan ZGY membutuhkan SDK native masing-masing (OpenVDS, OpenZGY) yang tidak disertakan: kelas stub akan melempar `NotSupportedException`. Ekspor data ke SEG-Y, atau implementasikan `ISeismicVolumeSource` di atas binding native.
+**Keterbatasan:** trace SEG-Y diasumsikan berpanjang tetap (trace panjang-variabel rev2 belum didukung). SEG-D: format multiplexed serta sampel 8015/8022/8024/8042/8044/8048 tidak didekode (header tetap dibaca), header variabel extended rev3 dan general trailer tidak diinterpretasikan, dan hanya record pertama yang diparsing. Keterbatasan ZGY dan OpenVDS dijelaskan di bawah.
+
+
+## ZGY (tanpa SDK native) dan OpenVDS
+
+`ZgyReader` membaca **ZGY tak-terkompresi** (format OpenZGY v2 dan v3, ditambah brick tak-terkompresi pada v4) sepenuhnya dalam C#, tanpa library native OpenZGY. `ZgyWriter` menulis berkas **v3** tak-terkompresi. Tata letaknya mengikuti implementasi referensi OpenZGY berlisensi Apache-2.0 (`native/src/impl/meta.cpp`, `lookuptable.cpp`, `bulk.cpp`):
+
+`FileHeader` ("VBS\0" + versi uint32) · `OffsetHeader` 1 byte · `InfoHeader` 337 byte · `StringList` (5 string yang diakhiri NUL) · `HistHeader` 2064 byte · `AlphaLUP` · `BrickLUP` · padding nol hingga kelipatan ukuran satu brick · brick 64³. Semuanya little endian. Di dalam brick, sampel diurutkan [inline][crossline][sampel] dengan indeks sampel tercepat. Pada tabel lookup, LOD beresolusi terendah berada di awal dan, di dalam satu LOD, i berubah paling cepat. Entri 0 menandai brick yang hilang (missing), 1 atau 0x80… menandai brick konstan (nilainya ada di 1/2/4 byte terendah), dan 0xC0… menandai brick terkompresi ZFP.
+
+```csharp
+using var zgy = new ZgyReader("survey.zgy");
+float[] inline = zgy.ReadInline(100);                 // [crossline][sampel]; int8/int16 diskalakan ke float lewat coding range
+float[] slice  = zgy.ReadTimeSlice(250);              // [inline][crossline]
+SeismicVolume vol = zgy.ReadVolume();                 // nomor IL/XL, waktu awal, dt, SurveyGeometry dari titik sudut
+SeismicVolume overview = zgy.ReadVolume(lod: 2);      // resolusi seperempat
+ZgyWriter.Write("copy.zgy", vol, new ZgyWriterOptions { DataType = ZgyDataType.Int16, CodingRange = (-5000, 5000) });
+using ISeismicVolumeSource src = new ZgyVolumeSource("copy.zgy");
+```
+
+| API ZGY | Kegunaan |
+|---|---|
+| `new ZgyReader(path)` / `new ZgyReader(stream, leaveOpen)` | Membuka berkas. `Version`, `Info` (`ZgyInfoHeader`, semua field), `Histogram`, `DataType`, `BrickSize`, `LodCount`, `LodBrickCounts`, `BrickLookup`, `AlphaLookup`, `HeaderSize`, `StorageSlope`/`StorageIntercept`, `DefaultValue`, `HasCompressedBricks` |
+| `InlineStart/Increment`, `CrosslineStart/Increment`, `ZStart/ZIncrement`, `AnnotationCorners`, `WorldCorners`, `Geometry` | Geometri survei |
+| `GetBrickInfo(bi, bj, bk, lod)` → `ZgyBrickInfo` | Akses tabel lookup |
+| `ReadRegion`, `ReadTrace`, `ReadInline`, `ReadCrossline`, `ReadTimeSlice`, `ReadVolume(lod)`, `SizeAtLod(lod)` | Pembacaan data massal |
+| `ZgyWriter.Write(path atau stream, volume, ZgyWriterOptions)` | v3 tak-terkompresi: Int8/Int16/Float32, coding range, anotasi, sudut dunia, satuan, brick konstan, LOD rata-rata 2×2×2 |
+| `ZgyLayout` | Aritmetika tata letak: `LodBrickCounts`, `LutOffsets`, `LookupIndex`, `DecodeEntry`, `EncodeConstant`, `StorageToFloat`, `DefaultStorage` |
+| `ZgyVolumeSource(path)` | `ISeismicVolumeSource` di atas `ZgyReader` |
+
+**OpenVDS.** Format VDS tidak dispesifikasikan secara publik untuk dibaca langsung. SDK OpenVDS hanya menyediakan API C++ (class, `std::string`, template, exception) tanpa ABI C, sehingga tidak bisa dipanggil lewat P/Invoke dari .NET. OilGas.Net menyediakan dua jalur:
+
+1. **Ekspor SEG-Y (tanpa kode):** jalankan alat gratis OpenVDS `SEGYExport --vdsfile in.vds out.segy` (gunakan `--url s3://… --connection "…"` untuk VDS di cloud; periksa nama opsinya dengan `SEGYExport --help` sesuai versi OpenVDS Anda), lalu buka hasilnya dengan `OpenVdsVolumeSource.FromSegyExport("out.segy")`.
+2. **Bridge:** implementasikan `IVdsBridge` di atas shim C buatan Anda sendiri, binding Python/Java OpenVDS, atau sebuah layanan. Lalu gunakan `new OpenVdsVolumeSource(bridge)`, atau set `OpenVdsVolumeSource.BridgeFactory`.
+
+Tanpa bridge, `new OpenVdsVolumeSource(url)` melempar `NotSupportedException` berisi panduan ini (`GuidanceMessage`).
+
+### Status validasi
+
+| Item | Status | Bukti |
+|---|---|---|
+| Struct header ZGY | **Tervalidasi dengan berkas referensi** | Parse→serialize InfoHeader dan HistHeader `Fancy-int8.zgy` identik per byte. Metadata `Empty-v3.zgy`/`Fancy-int8.zgy` cocok dengan asersi di OpenZGY `test_api.cpp` |
+| Lookup brick (urutan LOD, indeks, missing/konstan/normal) | **Tervalidasi dengan berkas referensi** | `Fancy-int8.zgy`: 4 normal, 2 missing, 3 konstan, ukuran header 2569. `Empty-v3.zgy`: 45 brick normal |
+| Penskalaan int8, urutan sampel dalam brick | **Tervalidasi dengan berkas referensi** | Pola uji pada brick pertama `Empty-v3.zgy`. Sampel `Fancy-int8.zgy` yang didekode mereproduksi statistik header |
+| Geometri survei | **Tervalidasi dengan berkas referensi** | `Fancy-int8.zgy`: (1239, 5682) → (1025, 1060), sama dengan OpenZGY `do_test_transform` |
+| `ZgyWriter` (v3 tak-terkompresi) | **Round-trip + cek struktural** | Offset diperiksa field demi field terhadap `InfoHeaderV2POD`. Konvensinya sama dengan `Fancy-int8.zgy` yang ditulis OpenZGY. *Belum dibuka dengan library OpenZGY itu sendiri* |
+| Pembacaan int16 / float32 | Hanya round-trip | Belum ditemukan berkas referensi publik untuk tipe ini |
+| ZGY v4 terkompresi (ZFP) | **Tidak didukung** | Melempar `NotSupportedException`. Dekompresi dulu dengan OpenZGY `zgycopy`, atau ekspor ke SEG-Y |
+| ZGY v1, "VCS" lama | **Tidak didukung** | Melempar `NotSupportedException` |
+| OpenVDS | **Tidak dapat dibaca secara native** | Gunakan jalur ekspor SEG-Y atau `IVdsBridge` |
+
+Uji berkas referensi (`[Trait("Category","Network")]`) mengunduh sekitar 16 KB `.tar.gz` dari repositori OSDU open-zgy (Apache-2.0). Uji ini dilewati bila sedang offline atau bila `OILGAS_OFFLINE=1` di-set.
+
+**Keterbatasan ZGY:** kompresi ZFP (v4) dan berkas v1 tidak didekode. Alpha tile hanya tersedia sebagai entri mentah. LOD dari writer menggunakan rata-rata 2×2×2, sedangkan OpenZGY secara default memakai pasangan low-pass/weighted-average; isi LOD tidak diatur oleh format, sehingga keduanya sah. Writer memuat seluruh volume ke memori. Nilai vertikal dibiarkan dalam satuan berkas, jadi `SampleIntervalMs` hanya bermakna milidetik jika berkasnya dalam domain waktu dengan satuan ms.
 
 ## Referensi
 
 - SEG Technical Standards Committee, *SEG-Y rev 1 Data Exchange Format* (2002) and *SEG-Y_r2.0* (2017).
+- OSDU / Schlumberger, *OpenZGY* reference implementation (Apache-2.0), https://community.opengroup.org/osdu/platform/domain-data-mgmt-services/seismic/open-zgy.
+- Bluware / OSDU, *OpenVDS* (SEGYImport/SEGYExport).
 - SEG, *SEG-D Rev 2.1* (2006) and *SEG-D Rev 3.1* (2015) field tape standards.
 - IBM, *System/360 Principles of Operation* — hexadecimal floating point.
 - Yilmaz, Ö. (2001). *Seismic Data Analysis*. SEG.

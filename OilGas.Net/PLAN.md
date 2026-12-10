@@ -54,7 +54,7 @@ metode rekayasa yang benar dan teruji serta mesin Rust untuk komputasi berat.*
 - [x] .NET MAUI field app (Windows verified, Android builds) and an OpenXR twin viewer (desktop verified; see limitations)
 - [x] Interop: Eclipse/OPM Flow decks import/export/run, DWSIM flowsheet XML import/export, OpenFOAM case export
 - [x] Integrations with the DotNetVibeCoderz ecosystem: GravicodeScience, HF.Net, GDAL.Net, GeoPandas.Net, Cesium.Net, IoTCom.Net
-- [ ] **Deferred:** OpenVDS / ZGY readers. Both need vendor C++ SDKs with no C API; the `ISeismicVolumeSource` seam is ready for an adapter.
+- [x] OpenVDS / ZGY readers: delivered in Phase 5 (ZGY native reader; OpenVDS via bridge)
 
 Known limitations carried into Phase 5:
 - **XR viewer:** ThreeNet 0.12.3 cannot submit frames to a headset yet, so the XR viewer shows a stereo mirror when a headset is attached.
@@ -62,12 +62,20 @@ Known limitations carried into Phase 5:
 - **Unvalidated against the real tools:** DWSIM import was built against a reconstructed schema; generated decks have not been run in OPM Flow, and generated cases have not been run in OpenFOAM.
 - **Simulator scope:** the fully implicit simulator is oil–water only (no dissolved gas yet).
 
-### Phase 5 — Enterprise & field validation (v3)
-- [ ] OPC UA security (Basic256Sha256, certificates, user tokens)
-- [ ] Three-phase fully implicit black-oil with dissolved gas; CPR (two-stage) preconditioner; Rust/GPU linear solver backend
-- [ ] Headset XR rendering once ThreeNet exposes swapchain submission; HoloLens 2 deployment
-- [ ] OpenVDS/ZGY adapters, validation of decks/DWSIM files against the real tools
-- [ ] Hosted digital-twin service (multi-field), authentication and role-based HMI
+### Phase 5 — Enterprise & field validation (v3.0) ✅
+- [x] OPC UA security: Basic256Sha256, Aes128_Sha256_RsaOaep, Aes256_Sha256_RsaPss with Sign / SignAndEncrypt; certificate store with trust lists; UserName and X.509 user tokens; role-restricted writes
+- [x] Three-phase fully implicit black-oil with dissolved gas (variable switching), CPR two-stage preconditioner (AMG-lite / ILU0 + flexible GMRES), Rust BiCGSTAB/GMRES + ILU0 backend
+- [x] Headset XR: ThreeNet 0.13.0 adds OpenXR sessions with D3D12 / Vulkan swapchain submission; the XR viewer uses it (first headset run pending)
+- [x] ZGY reader/writer in pure C# (validated against OpenZGY test files); OpenVDS via an `IVdsBridge` seam or SEG-Y export
+- [x] Interop validated against real files: OPM decks (SPE1/3/9, model2) with an OPM reference comparison, DWSIM sample flowsheets, the OpenFOAM cavity tutorial
+- [x] TwinHub: hosted multi-field digital twin with REST API, SignalR hub, JWT/cookie auth, Viewer/Operator/Engineer/Admin roles, audit trail and a role-based HMI
+
+Still open after Phase 5 (Phase 6 candidates):
+- **Not yet run with the real tools:** XR on a headset; OPC UA against UaExpert / open62541; generated decks in OPM Flow, cases in OpenFOAM, exports in DWSIM.
+- **Formats:** ZFP-compressed ZGY (v4); native OpenVDS reading.
+- **OPC UA:** GDS certificate management, CRL checks, ECC policies.
+- **Simulation:** capillary pressure in the three-phase simulator, full AMG, multi-threaded native Krylov solvers.
+- **TwinHub:** MQTT TLS, tamper-evident audit log, external identity provider (OIDC).
 
 ## Release & packaging / Rilis & paket
 - NuGet packages per library + `OilGas.Cli` (dotnet tool `oilgas`) + `OilGas.Templates` (dotnet new).

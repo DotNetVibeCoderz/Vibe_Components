@@ -26,6 +26,7 @@
 |---|---|---|
 | [Simulation](modules/Simulation.md) (fully implicit, compositional, wellbore coupling) | [InteropFormats](modules/InteropFormats.md) (Eclipse/OPM, DWSIM, OpenFOAM) | [Field app (MAUI)](FieldApp.md) |
 | [Hpc](modules/Hpc.md) (Schwarz, cluster, ES-MDA) | [Integrations](modules/Integrations.md) (GeoPandas, Cesium, IoTCom, GDAL, Science, HF) | [XR twin viewer](XrViewer.md) |
+| [TwinServer](modules/TwinServer.md) (multi-field hosting, roles, audit) | | [TwinHub (hosted twin + HMI)](TwinHub.md) |
 
 ---
 *OilGas.Net — Made by Gravicode Studios, led by Kang Fadhil.*

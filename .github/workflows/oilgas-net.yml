@@ -106,7 +106,11 @@ jobs:
         run: dotnet build OilGas.Net.slnx -c Release -p:OilGasBuildNative=false ${{ steps.version.outputs.args }}
 
       - name: Test
-        run: dotnet test OilGas.Net.slnx -c Release --no-build
+        run: dotnet test OilGas.Net.slnx -c Release --no-build --filter "Category!=Network"
+
+      - name: Real-file tests (download OPM/DWSIM/OpenFOAM/OpenZGY files; informational)
+        continue-on-error: true
+        run: dotnet test OilGas.Net.slnx -c Release --no-build --filter "Category=Network"
 
       - name: Pack
         run: |

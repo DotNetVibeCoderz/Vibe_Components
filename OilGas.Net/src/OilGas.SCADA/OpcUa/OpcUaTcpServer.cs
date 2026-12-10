@@ -1,17 +1,22 @@
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
+using System.Text;
 using static OilGas.SCADA.OpcUa.UaServiceCodec;
 
 namespace OilGas.SCADA.OpcUa;
 
 /// <summary>
-/// Minimal native OPC UA server over UA TCP binary (SecurityPolicy None, anonymous): Hello/Acknowledge,
-/// OpenSecureChannel (issue/renew), GetEndpoints, CreateSession/ActivateSession/CloseSession, Read, Write,
+/// Native OPC UA server over UA TCP binary: Hello/Acknowledge, OpenSecureChannel (issue/renew) with SecurityPolicy None,
+/// Basic256Sha256, Aes128_Sha256_RsaOaep and Aes256_Sha256_RsaPss in Sign / SignAndEncrypt (one endpoint per entry of
+/// <see cref="SecurityConfigurations"/>), certificate trust via <see cref="CertificateStore"/>, Anonymous / UserName /
+/// X.509 user tokens checked by <see cref="UserValidator"/> with role-based write access (<see cref="WriteRoles"/>), GetEndpoints, CreateSession/ActivateSession/CloseSession, Read, Write,
 /// Browse/BrowseNext (continuation points), CreateSubscription/DeleteSubscriptions, CreateMonitoredItems/
 /// DeleteMonitoredItems and Publish (data-change notifications + keep-alives), CloseSecureChannel. Values are served
-/// from an <see cref="OpcUaAddressSpace"/>. Intended for demos, tests, edge gateways and simulators on trusted networks.
+/// from an <see cref="OpcUaAddressSpace"/>. Intended for demos, tests, edge gateways and simulators.
 /// </summary>
 public sealed class OpcUaTcpServer : IAsyncDisposable
 {
@@ -42,6 +47,25 @@ public sealed class OpcUaTcpServer : IAsyncDisposable
     public TimeSpan MaxSessionTimeout { get; init; } = TimeSpan.FromHours(1);
     public int MaxNotificationsPerPublish { get; init; } = 1000;
 
+    /// <summary>(SecurityPolicy, mode) pairs offered as endpoints; default None only. SecurityPolicy None channels are
+    /// always accepted for GetEndpoints, but sessions need a configured endpoint.</summary>
+    public IReadOnlyList<OpcUaEndpointSecurity> SecurityConfigurations { get; init; } = [OpcUaEndpointSecurity.None];
+    /// <summary>Application-instance certificate with private key; created at <see cref="Start"/> (via
+    /// <see cref="CertificateStore"/> or self-signed in memory) when a secure endpoint is configured and none is set.</summary>
+    public X509Certificate2? Certificate { get; set; }
+    /// <summary>Trust list for client application certificates and X.509 user certificates.</summary>
+    public OpcUaCertificateStore? CertificateStore { get; init; }
+    /// <summary>Accept untrusted client certificates (tests/commissioning only).</summary>
+    public bool AutoAcceptUntrusted { get; init; }
+    /// <summary>Validates UserName / X.509 user tokens; null offers anonymous access only.</summary>
+    public IUserValidator? UserValidator { get; init; }
+    /// <summary>Offer the anonymous user token policy.</summary>
+    public bool AllowAnonymous { get; init; } = true;
+    /// <summary>Roles allowed to write (e.g. Operator, Engineer); null lets every session write. Others get BadUserAccessDenied.</summary>
+    public IReadOnlyCollection<string>? WriteRoles { get; init; }
+    /// <summary>Lower bound of the revised secure-channel token lifetime.</summary>
+    public TimeSpan MinChannelLifetime { get; init; } = TimeSpan.FromSeconds(10);
+
     public int Port { get; private set; }
     public string EndpointUrl { get; private set; } = "";
     public int ConnectionCount => _connections.Count;
@@ -52,6 +76,19 @@ public sealed class OpcUaTcpServer : IAsyncDisposable
     {
         if (_listener is not null) throw new InvalidOperationException("Server already started.");
         var ip = address ?? IPAddress.Loopback;
+        foreach (var sec in SecurityConfigurations)
+        {
+            var pol = UaSecurityPolicy.Find(sec.SecurityPolicyUri) ?? throw new NotSupportedException("Unsupported security policy " + sec.SecurityPolicyUri);
+            if (pol.IsNone != (sec.SecurityMode == UaMessageSecurityMode.None) || sec.SecurityMode == UaMessageSecurityMode.Invalid)
+                throw new ArgumentException($"Invalid security configuration {sec}");
+        }
+        if (Certificate is null && SecurityConfigurations.Any(s => !s.IsNone))
+        {
+            string[] hosts = [HostName ?? Dns.GetHostName(), "localhost", ip.ToString()];
+            Certificate = CertificateStore?.GetOrCreateApplicationCertificate(ApplicationUri, ApplicationName, hosts)
+                ?? OpcUaCertificateStore.CreateApplicationInstanceCertificate(ApplicationUri, ApplicationName, hosts);
+        }
+        if (Certificate is not null && !Certificate.HasPrivateKey) throw new InvalidOperationException("The server certificate needs its private key.");
         _cts = new CancellationTokenSource();
         _listener = new TcpListener(ip, port);
         _listener.Start();
@@ -79,10 +116,30 @@ public sealed class OpcUaTcpServer : IAsyncDisposable
 
     public ValueTask DisposeAsync() => StopAsync();
 
-    private EndpointDescription Endpoint() => new(EndpointUrl,
-        new ApplicationDescription(ApplicationUri, ProductUri, new LocalizedText(ApplicationName), 0, null, null, [EndpointUrl]),
-        null, UaMessageSecurityMode.None, UaIds.SecurityPolicyNone,
-        [new UserTokenPolicy("anonymous", UaUserTokenType.Anonymous)], UaIds.TransportProfileUaTcp, 0);
+    /// <summary>The endpoints advertised by GetEndpoints/CreateSession (one per security configuration).</summary>
+    public IReadOnlyList<EndpointDescription> GetEndpointDescriptions() => [.. SecurityConfigurations.Select(Endpoint)];
+
+    private IReadOnlyList<EndpointDescription> Endpoints() => GetEndpointDescriptions();
+
+    private EndpointDescription? EndpointFor(OpcUaEndpointSecurity sec) => SecurityConfigurations.Contains(sec) ? Endpoint(sec) : null;
+
+    private EndpointDescription Endpoint(OpcUaEndpointSecurity sec)
+    {
+        var pol = UaSecurityPolicy.Find(sec.SecurityPolicyUri)!;
+        var tokens = new List<UserTokenPolicy>();
+        if (AllowAnonymous) tokens.Add(new UserTokenPolicy("anonymous", UaUserTokenType.Anonymous));
+        if (UserValidator is not null)
+        {
+            // On a None endpoint the password is still encrypted with the server certificate when there is one.
+            string? tokenSecurity = sec.IsNone ? (Certificate is not null ? UaSecurityPolicies.Basic256Sha256 : UaSecurityPolicies.None) : null;
+            tokens.Add(new UserTokenPolicy("username", UaUserTokenType.UserName, null, null, tokenSecurity));
+            if (!sec.IsNone || Certificate is not null) tokens.Add(new UserTokenPolicy("certificate", UaUserTokenType.Certificate, null, null, tokenSecurity));
+        }
+        byte level = sec.IsNone ? (byte)0 : (byte)((sec.SecurityMode == UaMessageSecurityMode.SignAndEncrypt ? 20 : 10) + pol.Strength);
+        return new EndpointDescription(EndpointUrl,
+            new ApplicationDescription(ApplicationUri, ProductUri, new LocalizedText(ApplicationName), 0, null, null, [EndpointUrl]),
+            Certificate?.RawData, sec.SecurityMode, pol.Uri, tokens, UaIds.TransportProfileUaTcp, level);
+    }
 
     // ============================== transport ==============================
 
@@ -101,7 +158,7 @@ public sealed class OpcUaTcpServer : IAsyncDisposable
             try { tcp = await _listener!.AcceptTcpClientAsync(ct).ConfigureAwait(false); }
             catch (Exception) { break; }
             tcp.NoDelay = true;
-            var c = new Connection(new UaTcpConnection(tcp) { ReceiveBufferSize = Math.Max(UaMsg.MinBufferSize, ReceiveBufferSize), MaxReceiveMessageSize = MaxMessageSize, MaxReceiveChunkCount = MaxChunkCount });
+            var c = new Connection(new UaTcpConnection(tcp) { IsServerSide = true, LocalCertificate = Certificate, ReceiveBufferSize = Math.Max(UaMsg.MinBufferSize, ReceiveBufferSize), MaxReceiveMessageSize = MaxMessageSize, MaxReceiveChunkCount = MaxChunkCount });
             _connections[c] = 0;
             _ = RunConnectionAsync(c, ct);
         }
@@ -183,11 +240,8 @@ public sealed class OpcUaTcpServer : IAsyncDisposable
     private async Task<bool> HandleOpenAsync(Connection c, UaIncoming msg, CancellationToken ct)
     {
         var conn = c.Conn;
-        if (msg.SecurityPolicyUri != UaIds.SecurityPolicyNone)
-        {
-            await conn.WriteRawAsync(UaTcpConnection.EncodeError(StatusCode.BadSecurityPolicyRejected, "Only SecurityPolicy None is supported"), ct).ConfigureAwait(false);
-            return false;
-        }
+        var policy = UaSecurityPolicy.Find(msg.SecurityPolicyUri);
+        if (policy is null) return await RejectAsync(c, StatusCode.BadSecurityPolicyRejected, "Unsupported security policy", ct).ConfigureAwait(false);
         var r = new UaBinaryReader(msg.Body);
         var type = r.ReadNodeId();
         if (type != NodeId.Numeric(0, UaIds.OpenSecureChannelRequest)) return false;
@@ -195,36 +249,81 @@ public sealed class OpcUaTcpServer : IAsyncDisposable
         r.ReadUInt32();
         int requestType = r.ReadInt32();
         var mode = (UaMessageSecurityMode)r.ReadInt32();
-        r.ReadByteString();
+        var clientNonce = r.ReadByteString();
         uint lifetime = r.ReadUInt32();
-        lifetime = Math.Clamp(lifetime, 10_000u, 3_600_000u);
+        lifetime = (uint)Math.Clamp(lifetime, Math.Max(100, MinChannelLifetime.TotalMilliseconds), 3_600_000);
 
-        var w = new UaBinaryWriter(128);
-        if (mode != UaMessageSecurityMode.None || (requestType == 1 && (!c.ChannelOpen || msg.ChannelId != conn.ChannelId)))
+        if (requestType == 1 && (!c.ChannelOpen || msg.ChannelId != conn.ChannelId || policy != conn.Policy || (!policy.IsNone && mode != conn.Mode)))
         {
-            w.WriteNodeId(NodeId.Numeric(0, UaIds.ServiceFault));
-            WriteResponseHeader(w, hdr.RequestHandle, mode != UaMessageSecurityMode.None ? StatusCode.BadSecurityModeRejected : StatusCode.BadSecureChannelIdInvalid);
-            await conn.SendOpenAsync(msg.RequestId, w.WrittenMemory, ct).ConfigureAwait(false);
+            var f = new UaBinaryWriter(128);
+            f.WriteNodeId(NodeId.Numeric(0, UaIds.ServiceFault));
+            WriteResponseHeader(f, hdr.RequestHandle, StatusCode.BadSecureChannelIdInvalid);
+            await conn.SendOpenAsync(msg.RequestId, f.WrittenMemory, ct).ConfigureAwait(false);
             return false;
+        }
+        if (requestType == 0 && c.ChannelOpen) return false;
+
+        // SecurityPolicy None/None is always accepted so clients can call GetEndpoints; sessions need a configured endpoint.
+        bool configured = SecurityConfigurations.Contains(new OpcUaEndpointSecurity(policy.Uri, mode));
+        if (policy.IsNone ? mode != UaMessageSecurityMode.None : !configured)
+        {
+            var code = policy.IsNone || SecurityConfigurations.Any(s => s.SecurityPolicyUri == policy.Uri) ? StatusCode.BadSecurityModeRejected : StatusCode.BadSecurityPolicyRejected;
+            return await RejectAsync(c, code, $"{policy.Uri}/{mode} is not offered", ct).ConfigureAwait(false);
+        }
+
+        byte[]? serverNonce = null;
+        uint tokenId;
+        if (!policy.IsNone)
+        {
+            if (requestType == 0)
+            {
+                var cert = msg.SenderCertificate!;
+                if (!policy.KeySizeAllowed(cert)) return await RejectAsync(c, StatusCode.BadSecurityChecksFailed, "Client key size not allowed by the policy", ct).ConfigureAwait(false);
+                var status = ValidatePeerCertificate(cert);
+                if (status.IsBad) return await RejectAsync(c, status, "Client certificate rejected", ct).ConfigureAwait(false);
+                conn.Policy = policy;
+                conn.Mode = mode;
+                conn.RemoteCertificate = cert;
+            }
+            if (clientNonce is null || clientNonce.Length != policy.NonceLength)
+                return await RejectAsync(c, StatusCode.BadNonceInvalid, "Client nonce has the wrong length", ct).ConfigureAwait(false);
+            serverNonce = RandomNumberGenerator.GetBytes(policy.NonceLength);
         }
         if (requestType == 0)
         {
-            if (c.ChannelOpen) return false;
             conn.ChannelId = (uint)Interlocked.Increment(ref _channelId);
-            conn.TokenId = 1;
+            tokenId = 1;
             c.ChannelOpen = true;
         }
-        else conn.TokenId++;
+        else tokenId = conn.LatestTokenId + 1;
+        if (policy.IsNone) conn.TokenId = tokenId;
+        // a renewed token is used for sending once the client uses it (IEC 62541-6 §6.7.4)
+        else conn.InstallToken(tokenId, lifetime, clientNonce!, serverNonce!, activateForSend: requestType == 0);
+
+        var w = new UaBinaryWriter(160);
         w.WriteNodeId(NodeId.Numeric(0, UaIds.OpenSecureChannelResponse));
         WriteResponseHeader(w, hdr.RequestHandle, StatusCode.Good);
         w.WriteUInt32(UaMsg.ProtocolVersion);
         w.WriteUInt32(conn.ChannelId);
-        w.WriteUInt32(conn.TokenId);
+        w.WriteUInt32(tokenId);
         w.WriteDateTime(DateTime.UtcNow);
         w.WriteUInt32(lifetime);
-        w.WriteByteString((byte[]?)null);
+        w.WriteByteString(serverNonce);
         await conn.SendOpenAsync(msg.RequestId, w.WrittenMemory, ct).ConfigureAwait(false);
         return true;
+    }
+
+    private static async Task<bool> RejectAsync(Connection c, StatusCode code, string reason, CancellationToken ct)
+    {
+        try { await c.Conn.WriteRawAsync(UaTcpConnection.EncodeError(code, reason), ct).ConfigureAwait(false); } catch { }
+        return false;
+    }
+
+    private StatusCode ValidatePeerCertificate(X509Certificate2 cert)
+    {
+        var status = CertificateStore?.Validate(cert) ?? StatusCode.BadCertificateUntrusted;
+        if (status == StatusCode.BadCertificateUntrusted && AutoAcceptUntrusted) status = StatusCode.Good;
+        return status;
     }
 
     private static async Task SendFaultAsync(Connection c, uint requestId, uint handle, StatusCode code, CancellationToken ct)
@@ -264,7 +363,7 @@ public sealed class OpcUaTcpServer : IAsyncDisposable
             switch (type)
             {
                 case UaIds.GetEndpointsRequest:
-                    await SendResponseAsync(c, msg.RequestId, handle, UaIds.GetEndpointsResponse, w => w.WriteArray([Endpoint()], WriteEndpoint), ct).ConfigureAwait(false);
+                    await SendResponseAsync(c, msg.RequestId, handle, UaIds.GetEndpointsResponse, w => w.WriteArray(Endpoints(), WriteEndpoint), ct, 4096).ConfigureAwait(false);
                     return;
                 case UaIds.CreateSessionRequest:
                     await CreateSessionAsync(c, msg.RequestId, handle, r, ct).ConfigureAwait(false);
@@ -294,7 +393,7 @@ public sealed class OpcUaTcpServer : IAsyncDisposable
                     await SendResponseAsync(c, msg.RequestId, handle, UaIds.CloseSessionResponse, static _ => { }, ct).ConfigureAwait(false);
                     break;
                 case UaIds.ReadRequest: await ReadAsync(c, msg.RequestId, handle, r, ct).ConfigureAwait(false); break;
-                case UaIds.WriteRequest: await WriteAsync(c, msg.RequestId, handle, r, ct).ConfigureAwait(false); break;
+                case UaIds.WriteRequest: await WriteAsync(c, session, msg.RequestId, handle, r, ct).ConfigureAwait(false); break;
                 case UaIds.BrowseRequest: await BrowseAsync(c, session, msg.RequestId, handle, r, ct).ConfigureAwait(false); break;
                 case UaIds.BrowseNextRequest: await BrowseNextAsync(c, session, msg.RequestId, handle, r, ct).ConfigureAwait(false); break;
                 case UaIds.CreateSubscriptionRequest: await CreateSubscriptionAsync(c, session, msg.RequestId, handle, r, ct).ConfigureAwait(false); break;
@@ -313,27 +412,51 @@ public sealed class OpcUaTcpServer : IAsyncDisposable
 
     private async Task CreateSessionAsync(Connection c, uint requestId, uint handle, UaBinaryReader r, CancellationToken ct)
     {
-        ReadApplicationDescription(r);
+        var conn = c.Conn;
+        var app = ReadApplicationDescription(r);
         r.ReadString(); r.ReadString();
         string? name = r.ReadString();
-        r.ReadByteString(); r.ReadByteString();
+        var clientNonce = r.ReadByteString();
+        var clientCert = r.ReadByteString();
         double timeout = Math.Clamp(r.ReadDouble(), 1000, MaxSessionTimeout.TotalMilliseconds);
         r.ReadUInt32();
+        if (conn.Policy.IsNone && !SecurityConfigurations.Contains(OpcUaEndpointSecurity.None))
+        {
+            await SendFaultAsync(c, requestId, handle, StatusCode.BadSecurityPolicyRejected, ct).ConfigureAwait(false);
+            return;
+        }
+        byte[]? serverSignature = null;
+        if (!conn.Policy.IsNone)
+        {
+            var remote = conn.RemoteCertificate!;
+            StatusCode bad = StatusCode.Good;
+            if (clientCert is null || !clientCert.AsSpan().SequenceEqual(remote.RawData)) bad = StatusCode.BadCertificateInvalid;
+            else if (clientNonce is not { Length: >= 32 }) bad = StatusCode.BadNonceInvalid;
+            else if (OpcUaCertificateStore.GetApplicationUri(remote) is { } uri && uri != app.ApplicationUri) bad = StatusCode.BadCertificateUriInvalid;
+            if (bad.IsBad) { await SendFaultAsync(c, requestId, handle, bad, ct).ConfigureAwait(false); return; }
+            serverSignature = conn.SignWithLocalKey(UaSecurityPolicy.Concat(clientCert, clientNonce));
+        }
         int n = Interlocked.Increment(ref _sessionCounter);
-        var session = new Session(this, NodeId.Numeric(1, (uint)n), NodeId.FromOpaque(1, RandomNumberGenerator.GetBytes(32)), name ?? $"Session{n}", TimeSpan.FromMilliseconds(timeout)) { Connection = c };
+        var serverNonce = RandomNumberGenerator.GetBytes(32);
+        var session = new Session(this, NodeId.Numeric(1, (uint)n), NodeId.FromOpaque(1, RandomNumberGenerator.GetBytes(32)), name ?? $"Session{n}", TimeSpan.FromMilliseconds(timeout))
+        {
+            Connection = c, ServerNonce = serverNonce, ClientCertificate = conn.Policy.IsNone ? null : conn.RemoteCertificate,
+            Security = new OpcUaEndpointSecurity(conn.Policy.Uri, conn.Policy.IsNone ? UaMessageSecurityMode.None : conn.Mode),
+        };
         _sessions[session.AuthenticationToken] = session;
         await SendResponseAsync(c, requestId, handle, UaIds.CreateSessionResponse, w =>
         {
             w.WriteNodeId(session.SessionId);
             w.WriteNodeId(session.AuthenticationToken);
             w.WriteDouble(timeout);
-            w.WriteByteString(RandomNumberGenerator.GetBytes(32));
-            w.WriteByteString((byte[]?)null);
-            w.WriteArray([Endpoint()], WriteEndpoint);
+            w.WriteByteString(serverNonce);
+            w.WriteByteString(Certificate?.RawData);
+            w.WriteArray(Endpoints(), WriteEndpoint);
             w.WriteInt32(-1);                        // serverSoftwareCertificates
-            w.WriteString(null); w.WriteByteString((byte[]?)null); // serverSignature
+            w.WriteString(serverSignature is null ? null : conn.Policy.AsymSignatureUri);
+            w.WriteByteString(serverSignature);
             w.WriteUInt32(MaxMessageSize);
-        }, ct).ConfigureAwait(false);
+        }, ct, 4096).ConfigureAwait(false);
     }
 
     private async Task ActivateSessionAsync(Connection c, uint requestId, RequestHeader hdr, UaBinaryReader r, CancellationToken ct)
@@ -343,26 +466,119 @@ public sealed class OpcUaTcpServer : IAsyncDisposable
             await SendFaultAsync(c, requestId, hdr.RequestHandle, StatusCode.BadSessionIdInvalid, ct).ConfigureAwait(false);
             return;
         }
-        r.ReadString(); r.ReadByteString();
+        r.ReadString();
+        var clientSignature = r.ReadByteString();
         r.ReadArray(static x => { x.ReadByteString(); x.ReadByteString(); return 0; });
         r.ReadStringArray();
         var token = r.ReadExtensionObject();
-        bool anonymous = token.Encoding == ExtensionObjectEncoding.None
-            || (token.TypeId.IdType == NodeIdType.Numeric && token.TypeId.NamespaceIndex == 0 && token.TypeId.NumericId == UaIds.AnonymousIdentityToken);
-        if (!anonymous)
+        r.ReadString();
+        var userTokenSignature = r.ReadByteString();
+
+        var conn = c.Conn;
+        var status = StatusCode.Good;
+        var channelSecurity = new OpcUaEndpointSecurity(conn.Policy.Uri, conn.Policy.IsNone ? UaMessageSecurityMode.None : conn.Mode);
+        if (channelSecurity != session.Security || (session.ClientCertificate is { } sc && conn.RemoteCertificate?.Thumbprint != sc.Thumbprint))
+            status = StatusCode.BadSecurityChecksFailed;   // a session may only move to a channel with the same security and client
+        var toSign = UaSecurityPolicy.Concat(Certificate?.RawData ?? [], session.ServerNonce);
+        if (status.IsGood && !conn.Policy.IsNone && (clientSignature is null || !conn.VerifyWithRemoteKey(toSign, clientSignature)))
+            status = StatusCode.BadApplicationSignatureInvalid;
+        OpcUaUserIdentity? identity = null;
+        if (status.IsGood) (status, identity) = AuthenticateUser(session, token, toSign, userTokenSignature);
+        if (status.IsBad)
         {
-            await SendFaultAsync(c, requestId, hdr.RequestHandle, StatusCode.BadIdentityTokenInvalid, ct).ConfigureAwait(false);
+            await SendFaultAsync(c, requestId, hdr.RequestHandle, status, ct).ConfigureAwait(false);
             return;
         }
+        var nextNonce = RandomNumberGenerator.GetBytes(32);
+        session.ServerNonce = nextNonce;
+        session.Identity = identity!;
         session.Activated = true;
         session.Connection = c;
         session.Touch();
         await SendResponseAsync(c, requestId, hdr.RequestHandle, UaIds.ActivateSessionResponse, w =>
         {
-            w.WriteByteString(RandomNumberGenerator.GetBytes(32));
+            w.WriteByteString(nextNonce);
             w.WriteInt32(0);
             w.WriteInt32(-1);
         }, ct).ConfigureAwait(false);
+    }
+
+    private (StatusCode, OpcUaUserIdentity?) AuthenticateUser(Session session, ExtensionObject token, byte[] toSign, byte[]? userTokenSignature)
+    {
+        uint typeId = token.TypeId.IdType == NodeIdType.Numeric && token.TypeId.NamespaceIndex == 0 ? token.TypeId.NumericId : 0;
+        if (token.Encoding == ExtensionObjectEncoding.None || token.Body is null)
+            return AllowAnonymous ? (StatusCode.Good, OpcUaUserIdentity.Anonymous) : (StatusCode.BadIdentityTokenRejected, null);
+        try
+        {
+            var br = new UaBinaryReader(token.Body);
+            string policyId = br.ReadString() ?? "";
+            var policies = EndpointFor(session.Security)?.UserIdentityTokens ?? [];
+            var tp = policies.FirstOrDefault(p => p.PolicyId == policyId);
+            var expectedType = typeId switch
+            {
+                UaIds.AnonymousIdentityToken => UaUserTokenType.Anonymous,
+                UaIds.UserNameIdentityToken => UaUserTokenType.UserName,
+                UaIds.X509IdentityToken => UaUserTokenType.Certificate,
+                _ => UaUserTokenType.IssuedToken,
+            };
+            if (tp is null || tp.TokenType != expectedType) return (StatusCode.BadIdentityTokenInvalid, null);
+            var tokenPolicy = UaSecurityPolicy.Find(string.IsNullOrEmpty(tp.SecurityPolicyUri) ? session.Security.SecurityPolicyUri : tp.SecurityPolicyUri)!;
+            switch (expectedType)
+            {
+                case UaUserTokenType.Anonymous:
+                    return (StatusCode.Good, OpcUaUserIdentity.Anonymous);
+                case UaUserTokenType.UserName:
+                    {
+                        string user = br.ReadString() ?? "";
+                        var data = br.ReadByteString() ?? [];
+                        string? alg = br.ReadString();
+                        string? password;
+                        if (tokenPolicy.IsNone) password = Encoding.UTF8.GetString(data);
+                        else
+                        {
+                            if (alg != tokenPolicy.AsymEncryptionUri || Certificate is null) return (StatusCode.BadIdentityTokenInvalid, null);
+                            using var key = Certificate.GetRSAPrivateKey()!;
+                            var plain = tokenPolicy.Decrypt(key, data);
+                            password = DecodeSecret(plain, session.ServerNonce);
+                            CryptographicOperations.ZeroMemory(plain);
+                            if (password is null) return (StatusCode.BadIdentityTokenInvalid, null);
+                        }
+                        var id = UserValidator?.ValidateUserName(user, password);
+                        return id is null ? (StatusCode.BadUserAccessDenied, null) : (StatusCode.Good, id);
+                    }
+                case UaUserTokenType.Certificate:
+                    {
+                        var der = br.ReadByteString() ?? [];
+                        X509Certificate2 cert;
+                        try { cert = OpcUaCertificateStore.LoadDer(der); }
+                        catch (CryptographicException) { return (StatusCode.BadIdentityTokenInvalid, null); }
+                        if (ValidatePeerCertificate(cert).IsBad) return (StatusCode.BadIdentityTokenRejected, null);
+                        var signPolicy = tokenPolicy.IsNone ? UaSecurityPolicy.Basic256Sha256 : tokenPolicy;
+                        using var pub = cert.GetRSAPublicKey();
+                        if (pub is null || userTokenSignature is null || !signPolicy.Verify(pub, toSign, userTokenSignature))
+                            return (StatusCode.BadUserSignatureInvalid, null);
+                        var id = UserValidator?.ValidateCertificate(cert);
+                        return id is null ? (StatusCode.BadUserAccessDenied, null) : (StatusCode.Good, id);
+                    }
+                default:
+                    return (StatusCode.BadIdentityTokenInvalid, null);
+            }
+        }
+        catch (OpcUaServiceException ex) when (ex.Status == StatusCode.BadSecurityChecksFailed || ex.Status == StatusCode.BadDecodingError)
+        {
+            return (StatusCode.BadIdentityTokenInvalid, null);
+        }
+    }
+
+    /// <summary>Parse the decrypted legacy secret layout: UInt32 length, secret bytes, server nonce.</summary>
+    private static string? DecodeSecret(byte[] plain, byte[] serverNonce)
+    {
+        if (plain.Length < 4) return null;
+        int len = (int)BinaryPrimitives.ReadUInt32LittleEndian(plain);
+        if (len < serverNonce.Length || len > plain.Length - 4) return null;
+        var nonce = plain.AsSpan(4 + len - serverNonce.Length, serverNonce.Length);
+        if (!CryptographicOperations.FixedTimeEquals(nonce, serverNonce)) return null;
+        return Encoding.UTF8.GetString(plain, 4, len - serverNonce.Length);
     }
 
     private void CloseSession(Session s)
@@ -394,16 +610,17 @@ public sealed class OpcUaTcpServer : IAsyncDisposable
         _ => dv,
     };
 
-    private async Task WriteAsync(Connection c, uint requestId, uint handle, UaBinaryReader r, CancellationToken ct)
+    private async Task WriteAsync(Connection c, Session session, uint requestId, uint handle, UaBinaryReader r, CancellationToken ct)
     {
         var values = r.ReadArray(static x => new WriteValue(x.ReadNodeId(), null!, (UaAttributeId)x.ReadUInt32(), x.ReadString()) with { Value = x.ReadDataValue() }, 8);
         if (values is null || values.Length == 0) { await SendFaultAsync(c, requestId, handle, StatusCode.BadNothingToDo, ct).ConfigureAwait(false); return; }
         var results = new StatusCode[values.Length];
+        bool allowed = WriteRoles is null || WriteRoles.Any(session.Identity.IsInRole);
         for (int i = 0; i < values.Length; i++)
         {
             try
             {
-                results[i] = values[i].IndexRange is { Length: > 0 } ? StatusCode.BadIndexRangeInvalid : AddressSpace.Write(values[i].NodeId, values[i].AttributeId, values[i].Value);
+                results[i] = !allowed ? StatusCode.BadUserAccessDenied : values[i].IndexRange is { Length: > 0 } ? StatusCode.BadIndexRangeInvalid : AddressSpace.Write(values[i].NodeId, values[i].AttributeId, values[i].Value);
             }
             catch (Exception) { results[i] = StatusCode.BadInternalError; }
         }
@@ -588,6 +805,10 @@ public sealed class OpcUaTcpServer : IAsyncDisposable
         public string Name { get; } = name;
         public bool Activated;
         public bool Closed;
+        public byte[] ServerNonce = [];
+        public X509Certificate2? ClientCertificate;
+        public OpcUaEndpointSecurity Security = OpcUaEndpointSecurity.None;
+        public OpcUaUserIdentity Identity = OpcUaUserIdentity.Anonymous;
         public Connection? Connection;
         public object Gate => _subs;
 

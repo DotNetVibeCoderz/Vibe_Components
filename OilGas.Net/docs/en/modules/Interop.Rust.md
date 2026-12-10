@@ -13,6 +13,7 @@ the optional `gpu` cargo feature adds wgpu compute shaders (DX12 on Windows, Met
 | `kirchhoff` (OilGas.Native.Seismic) | `og_kirchhoff2d` (post-stack 2D Kirchhoff time migration, multi-threaded) | `NativeSeismic.KirchhoffTime2D` |
 | `cfd` (OilGas.Native.CFD) | `og_poisson2d_sor` (red-black SOR, harmonic face transmissibility) | `NativeCfd.Poisson2D` |
 | `reservoir` (OilGas.Native.Reservoir) | `og_csr_pcg` (Jacobi-PCG), `og_buckley_leverett_1d` | `NativeReservoir.SolveCsr`, `BuckleyLeverett1D` |
+| `krylov` (OilGas.Native.Reservoir) | `og_csr_bicgstab`, `og_csr_gmres` (non-symmetric CSR; preconditioner 0 none / 1 Jacobi / 2 ILU(0)) | `NativeReservoir.SolveCsrBiCgStab`, `SolveCsrGmres` (+ `ManagedCsrBiCgStab`, `ManagedCsrGmres`) |
 | `optimizer` (OilGas.Native.Optimizer) | `og_nelder_mead` with a C callback | `NativeOptimizer.NelderMead` (`UnmanagedCallersOnly`) |
 | `gpu` (feature `gpu`) | `og_gpu_available`, `og_gpu_adapter_name`, `og_gpu_csr_pcg`, `og_gpu_kirchhoff2d` | `NativeGpu`, `NativeReservoir.SolveCsrGpu`, `NativeSeismic.KirchhoffTime2D` |
 
@@ -48,6 +49,37 @@ var img2 = NativeSeismic.KirchhoffTime2D(section, 240, 1000, 12.5, 4, vrms, 0, 1
 
 var stats = NativeReservoir.SolveCsrGpu(a.RowPtr, a.ColIdx, a.Values, b, x, tol: 1e-8);
 Console.WriteLine($"{stats.Backend}: {stats.Iterations} it, residual {stats.Residual:E2}");
+```
+
+## Non-symmetric Krylov solvers (fully implicit Jacobians)
+```csharp
+public enum NativePreconditioner { None = 0, Jacobi = 1, Ilu0 = 2 }
+SolverStats NativeReservoir.SolveCsrBiCgStab(ReadOnlySpan<int> rowPtr, ReadOnlySpan<int> colIdx, ReadOnlySpan<double> values,
+    ReadOnlySpan<double> b, Span<double> x, double tol = 1e-10, int maxIter = 1000, NativePreconditioner preconditioner = NativePreconditioner.Ilu0);
+SolverStats NativeReservoir.SolveCsrGmres(..., double tol = 1e-10, int maxIter = 1000, int restart = 30, NativePreconditioner preconditioner = NativePreconditioner.Ilu0);
+```
+- Right-preconditioned BiCGSTAB (restarts on breakdown and whenever the true residual does not confirm the recursive one) and
+  restarted GMRES(m) (modified Gram-Schmidt, Givens rotations). ILU(0) is factored once per call on the pattern of A.
+- `SolverStats.Residual` is the **true** relative residual ‖b − A·x‖/‖b‖; the iteration count is returned also when the
+  tolerance is not reached, so check the residual. Invalid CSR input (unsorted columns or a missing diagonal with ILU(0), out-of-range
+  indices, wrong lengths) throws `ArgumentException` on both paths.
+- Without the native library the identical managed implementation runs (`ManagedCsrBiCgStab` / `ManagedCsrGmres` are public for
+  benchmarks); parity tests (`tests/OilGas.Core.Tests/NativeKrylovTests.cs`) show identical iteration counts and solutions to 1e-8.
+- OilGas.Simulation must not reference this assembly, so the backend plugs into the fully implicit simulators through
+  `ILinearSolver` with a 10-line adapter on the application side:
+
+```csharp
+public sealed class RustBiCgStabSolver(NativePreconditioner pc = NativePreconditioner.Ilu0) : OilGas.Simulation.ILinearSolver
+{
+    public string Name => NativeEngine.IsAvailable ? "Rust BiCGSTAB" : "Managed BiCGSTAB fallback";
+    public OilGas.Simulation.LinearSolveResult Solve(OilGas.Reservoir.Simulation.CsrMatrix a, ReadOnlySpan<double> b, Span<double> x,
+        double tolerance, int maxIterations)
+    {
+        var s = NativeReservoir.SolveCsrBiCgStab(a.RowPtr, a.ColIdx, a.Values, b, x, tolerance, maxIterations, pc);
+        return new OilGas.Simulation.LinearSolveResult(s.Iterations, s.Residual, s.Residual <= tolerance);
+    }
+}
+var sim = new ThreePhaseBlackOilSimulator(grid, rock, pvt, kr, wells, 4800, 0.12, solver: new RustBiCgStabSolver());
 ```
 
 ## How it loads
@@ -94,6 +126,18 @@ call in a process also pays for device creation (≈ 0.2–0.5 s) and pipeline c
 the Kirchhoff kernel is compute-bound and scales with shader cores, the PCG is memory-bandwidth-bound. The GPU PCG
 needs more iterations than the f64 CPU PCG (f32 inner CG plus refinement restarts) but still reaches the f64 tolerance.
 `cargo test --release --features gpu -- --ignored --nocapture bench` reruns the native GPU PCG benchmark.
+
+Krylov solvers (single-threaded, Release, heterogeneous 5-point system n = 99 856, nnz = 498 016, tol 1e-8; busy machine, rough):
+
+| Solver | Iterations (both) | Managed | Rust |
+|---|---|---|---|
+| BiCGSTAB + Jacobi | 310 | ≈ 1.8 s | ≈ 1.25 s |
+| BiCGSTAB + ILU(0) | 83 | ≈ 0.79 s | ≈ 0.66 s |
+| GMRES(30) + Jacobi | 539 | ≈ 3.1 s | ≈ 2.4 s |
+| GMRES(30) + ILU(0) | 149 | ≈ 1.26 s | ≈ 1.07 s |
+
+The Krylov kernels are memory-bandwidth bound, so the Rust path is only ≈ 1.2–1.4× faster than Release .NET (4–6× faster than
+Debug builds); FI-Jacobian timings are in the Simulation module docs. No GPU version of these solvers yet.
 
 ## Adding a kernel
 1. Add an `#[no_mangle] pub unsafe extern "C" fn og_*` in the right Rust module: validate pointers, wrap the body in

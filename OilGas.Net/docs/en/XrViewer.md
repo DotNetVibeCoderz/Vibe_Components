@@ -55,10 +55,11 @@ dotnet run --project apps/OilGas.XrViewer -- --scene field|RS-220|DR-110|EX-440 
 |---|---|
 | The build (`net10.0`), and `--probe` reporting "no OpenXR loader" without crashing | Probe results with a real runtime (runtime name, HMD, per-eye resolution) |
 | The desktop window (orbit, keys, live HUD) and offscreen screenshots of all four scenes | Head-tracked rendering in the headset |
-| Stereo side-by-side rendering via `StereoRig.RenderSideBySide`, both offscreen and as the windowed mirror (`--stereo`) | Frame submission to the HMD: **ThreeNet 0.12.3 discovers runtimes but does not yet submit frames to an OpenXR swapchain**. With a headset, the viewer renders the stereo pair at the recommended eye resolution and shows it as a mirror in the window. HoloLens 2 also needs Holographic Remoting (player app on the device plus the remoting runtime on the PC). |
+| Stereo side-by-side rendering via `StereoRig.RenderSideBySide`, both offscreen and as the windowed mirror (`--stereo`) | Frame submission to the HMD: implemented with ThreeNet 0.13 `XrSession` (D3D12 or Vulkan swapchain, head-tracked eye poses, projection layer), **not yet run on a headset**. HoloLens 2 also needs Holographic Remoting (player app on the device plus the remoting runtime on the PC). |
+| `--headset` fallback: `XrSession` reports status -6 without a loader, and the viewer opens the desktop window | |
 | Live twin data, health colours and alarm banner (`--fault CompressorTrip`) | |
 
-When ThreeNet adds swapchain submission, only the stereo branch of `TwinViewer.RunWindow` needs to change. Instead of mirroring, it would submit `LeftEye` and `RightEye` renders and drive the `xr-head` node from the tracked pose.
+With a headset (or `--headset`), `TwinViewer.TryRunHeadset` creates an `XrSession` and renders the twin straight into the headset at the display rate. The reference-space origin starts at the desktop overview pose, and the live HUD and health colours keep updating. Ctrl+C ends the session. If no session can be created, the viewer prints the reason and falls back to the window: verified here, where the status is -6 because there is no loader.
 
 **Notes:**
 - The windowed stereo mirror reads each frame back to the CPU and uploads it as an overlay texture. It is meant for preview and uses about 1 GB of working memory at 1600×900.

@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>OilGas.Simulation</RootNamespace>
-    <Description>OilGas.Net advanced reservoir simulation: fully implicit (Newton-Raphson) black-oil simulator with BiCGSTAB/ILU(0), IMPEC Peng-Robinson compositional simulator for gas injection, and wellbore/nodal coupling with tubing VLP.</Description>
+    <Description>OilGas.Net advanced reservoir simulation: fully implicit (Newton-Raphson) two-phase and three-phase dissolved-gas black-oil simulators (variable switching, Stone II/Baker) with BiCGSTAB/ILU(0), FGMRES and a CPR (AMG-lite) preconditioner, IMPEC Peng-Robinson compositional simulator for gas injection, and wellbore/nodal coupling with tubing VLP.</Description>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />

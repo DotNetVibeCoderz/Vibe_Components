@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.TwinServer</RootNamespace>
+    <Description>OilGas.Net hosted digital-twin service: multi-field hosting (demo or real Modbus/MQTT/OPC UA drivers) as ASP.NET Core background services, REST minimal APIs, a SignalR hub streaming snapshots and alarms, HS256 JWT + cookie authentication, Viewer/Operator/Engineer/Admin roles, PBKDF2 user store, guarded set-point writes (ActionGuard + SafetyEnvelope) and an audit trail.</Description>
+    <PackageTags>$(PackageTags);twin-server;hosting;signalr;minimal-api;hmi;rbac;audit</PackageTags>
+    <!-- The hosting layer relies on reflection-based configuration binding and JSON serialisation. -->
+    <IsAotCompatible>false</IsAotCompatible>
+    <IsTrimmable>false</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+    <ProjectReference Include="..\OilGas.SCADA\OilGas.SCADA.csproj" />
+    <ProjectReference Include="..\OilGas.Historian\OilGas.Historian.csproj" />
+    <ProjectReference Include="..\OilGas.AssetManagement\OilGas.AssetManagement.csproj" />
+    <ProjectReference Include="..\OilGas.AI\OilGas.AI.csproj" />
+    <ProjectReference Include="..\OilGas.DigitalTwin\OilGas.DigitalTwin.csproj" />
+    <ProjectReference Include="..\OilGas.Autonomy\OilGas.Autonomy.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="OilGas.TwinServer.Tests" />
+  </ItemGroup>
+</Project>

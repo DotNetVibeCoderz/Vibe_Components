@@ -5,7 +5,25 @@ Development tracking. The roadmap is in [PLAN.md](PLAN.md).
 
 Legend: ✅ done · 🟡 partial / documented limitation · ⬜ planned
 
-## Release 2.0.0 — Phase 4: scale-out & autonomy
+## Release 3.0.0 — Phase 5: enterprise & field validation
+
+| Item | Status | Notes |
+|---|---|---|
+| OPC UA security (Basic256Sha256, Aes128/Aes256-RsaPss; Sign / SignAndEncrypt) | ✅ / 🟡 | Certificate store, UserName/X.509 tokens, role-restricted writes, token renewal; P_SHA256 known-answer tests. Not yet tested against UaExpert/open62541 |
+| Three-phase fully implicit black-oil (dissolved gas, Sg↔Rs switching, Stone II / Baker) | ✅ | Depletion within ~0.1 % of tank material balance; SPE1-like gas injection: gas cap growth, GOR breakthrough |
+| CPR two-stage preconditioner + flexible GMRES, AMG-lite | ✅ | Two-phase heterogeneous: 59.7 → 5.1 iterations per solve |
+| Rust Krylov backend (`og_csr_bicgstab`, `og_csr_gmres`, ILU0) | ✅ | Parity with managed; ~1.1–1.4× (single-threaded) |
+| ZGY reader/writer (pure C#), `ZgyVolumeSource` | ✅ | Validated on OpenZGY test files; ZFP-compressed v4 not supported |
+| OpenVDS | 🟡 | `IVdsBridge` seam + SEG-Y export route (SDK is C++-only) |
+| Interop validated against real files | ✅ | SPE1CASE2_2P cumulative oil −0.3 % vs OPM reference; DWSIM samples import and solve; OpenFOAM cavity structure identical |
+| TwinHub (multi-field hosted twin, API, SignalR, JWT/cookie, 4 roles, audit, HMI) | ✅ | `apps/OilGas.TwinHub`, `src/OilGas.TwinServer` |
+| ThreeNet 0.13.0 `XrSession` (OpenXR D3D12/Vulkan swapchain) + XR viewer | ✅ / 🟡 | Built and unit-tested; first headset run pending |
+
+**Tests 3.0.0:** 524 .NET tests in 13 projects (Core 61, Fluids 55, Subsurface 60, Engineering 41, Facilities 40,
+Operations 81, Simulation 21, Hpc 17, Autonomy 19, Interop 39, Integrations 14, Gallery 43, TwinServer 33).
+Network tests download real files on demand; `OILGAS_OFFLINE=1` makes them return early.
+
+## Release 2.0.0 — Phase 4: scale-out & autonomy (published to NuGet)
 
 | Item | Status | Notes |
 |---|---|---|
@@ -95,11 +113,12 @@ Operations 67, Simulation 11, Hpc 17, Autonomy 19, Interop 18, Integrations 14, 
 | OilGas.Operations.Tests | 49 / 49 ✅ |
 | OilGas.Gallery.Tests | 36 / 36 ✅ |
 
-## Next up (see PLAN.md phase 5)
+## Next up (see PLAN.md, after phase 5)
 - ✅ Publish 1.0.0 to nuget.org (tag `oilgas-net-v1.0.0`)
 - ✅ Phase 4 complete except OpenVDS/ZGY (deferred) — release 2.0.0 (tag `oilgas-net-v2.0.0`)
-- ⬜ OPC UA security policies; three-phase FI with dissolved gas; CPR preconditioner
-- ⬜ Headset XR submission (pending ThreeNet); OpenVDS/ZGY adapters; validation against OPM Flow / OpenFOAM / DWSIM files
+- ✅ Phase 5 — release 3.0.0 (tag `oilgas-net-v3.0.0`)
+- ⬜ Run with the real tools: XR on a headset, OPC UA vs UaExpert, decks in OPM Flow, cases in OpenFOAM
+- ⬜ ZFP-compressed ZGY, GDS certificate management, capillary pressure in three-phase FI, OIDC for TwinHub
 
 ---
 *OilGas.Net — Made by Gravicode Studios, led by Kang Fadhil · Dibuat oleh Gravicode Studios dipimpin oleh Kang Fadhil.*

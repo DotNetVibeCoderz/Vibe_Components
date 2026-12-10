@@ -1,0 +1,96 @@
+@page "/admin/users"
+@attribute [Authorize(Policy = TwinPolicies.Admin)]
+@inject UserStore Users
+@inject AuditTrail Audit
+
+<PageTitle>Users · TwinHub</PageTitle>
+
+<header class="page-head">
+    <div class="tag"><b>TH-950</b> User administration · <span class="mono">@_users.Count users</span></div>
+    <h1>Users</h1>
+    <p>Passwords are stored only as PBKDF2-SHA256 hashes. Role or status changes apply to open sessions and bearer tokens immediately.
+        The last active Admin cannot be demoted, disabled or deleted.</p>
+</header>
+
+@if (_message is not null)
+{
+    <div class="readout @(_ok ? "good" : "alarm") msg"><div class="k">@(_ok ? "Done" : "Refused")</div>@_message</div>
+}
+
+<div class="grid dash-2">
+    <div class="plate">
+        <h3>Accounts</h3>
+        <table class="data">
+            <thead><tr><th>User</th><th>Name</th><th>Role</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead>
+            <tbody>
+                @foreach (var u in _users)
+                {
+                    <tr class="@(u.Disabled ? "h-offline" : "")">
+                        <td>@u.UserName</td><td>@u.DisplayName</td>
+                        <td>
+                            <select class="input" value="@u.Role" @onchange="e => SetRole(u.UserName, e.Value?.ToString())">
+                                @foreach (var r in Enum.GetValues<TwinRole>()) { <option value="@r">@r</option> }
+                            </select>
+                        </td>
+                        <td>@(u.Disabled ? "disabled" : "active")</td>
+                        <td>@u.LastLoginAt?.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)</td>
+                        <td class="row">
+                            <button class="btn ghost small" @onclick="() => Toggle(u)">@(u.Disabled ? "Enable" : "Disable")</button>
+                            <button class="btn ghost small" @onclick="() => Delete(u.UserName)">Delete</button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="plate">
+        <h3>New user / reset password</h3>
+        <label class="lbl">User name <input class="input wide" @bind="_name" /></label>
+        <label class="lbl">Display name <input class="input wide" @bind="_display" /></label>
+        <label class="lbl">Password (min 8) <input class="input wide" type="password" @bind="_password" autocomplete="new-password" /></label>
+        <label class="lbl">Role
+            <select class="input wide" @bind="_role">@foreach (var r in Enum.GetValues<TwinRole>()) { <option value="@r">@r</option> }</select>
+        </label>
+        <div class="row" style="margin-top:10px">
+            <button class="btn attention" @onclick="Create">Create user</button>
+            <button class="btn ghost" @onclick="Reset">Reset password</button>
+        </div>
+    </div>
+</div>
+
+@code {
+    [CascadingParameter] private Task<AuthenticationState>? AuthState { get; set; }
+    private IReadOnlyList<UserInfo> _users = [];
+    private string _name = "", _display = "", _password = "";
+    private TwinRole _role = TwinRole.Viewer;
+    private string? _message;
+    private bool _ok;
+    private TwinActor? _actor;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (AuthState is not null) _actor = TwinActor.FromPrincipal((await AuthState).User);
+        _users = Users.All;
+    }
+
+    private void Do(Func<string> action, string auditAction, string target)
+    {
+        try
+        {
+            if (_actor?.Has(TwinRole.Admin) != true) throw new TwinForbiddenException("Admin role required.");
+            _message = action(); _ok = true;
+            Audit.Record(_actor, null, null, auditAction, target, _message);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException or TwinForbiddenException)
+        {
+            _message = ex.Message; _ok = false;
+        }
+        _users = Users.All;
+    }
+
+    private void Create() => Do(() => { var u = Users.Create(_name, _password, _role, _display); _password = ""; return $"User {u.UserName} created as {u.Role}."; }, "user.create", _name);
+    private void Reset() => Do(() => { Users.Update(_name, password: _password); _password = ""; return $"Password of {_name} reset."; }, "user.update", _name);
+    private void SetRole(string user, string? role) => Do(() => $"{user} is now {Users.Update(user, role: Enum.Parse<TwinRole>(role ?? "Viewer")).Role}.", "user.update", user);
+    private void Toggle(UserInfo u) => Do(() => $"{u.UserName} {(Users.Update(u.UserName, disabled: !u.Disabled).Disabled ? "disabled" : "enabled")}.", "user.update", u.UserName);
+    private void Delete(string user) => Do(() => Users.Delete(user) ? $"{user} deleted." : "Unknown user.", "user.delete", user);
+}

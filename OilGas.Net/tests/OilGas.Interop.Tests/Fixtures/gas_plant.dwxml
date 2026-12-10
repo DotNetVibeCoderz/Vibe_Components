@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Representative DWSIM-style flowsheet written by hand for OilGas.Net tests (DWSIM_Simulation_Data subset). -->
+<!-- Hand-written DWSIM flowsheet for OilGas.Net tests. Element names follow real DWSIM 8.x files (see Fixtures/real/dwsim);
+     real files carry many more elements per object, and Phase/Compounds + Phase/Properties appear twice (type-name text + data). -->
 <DWSIM_Simulation_Data>
   <GeneralInfo><BuildVersion>8.8.0.0</BuildVersion><BuildDate>2024-06-01</BuildDate><SavedOn>2026-12-10T10:00:00</SavedOn><SavedFrom>Windows</SavedFrom></GeneralInfo>
   <SimulationObjects>
@@ -303,7 +304,7 @@
       <Type>DWSIM.UnitOperations.UnitOperations.Splitter</Type>
       <Name>SPL-01</Name>
       <OperationMode>SplitRatios</OperationMode>
-      <Ratios><anyType>0.9</anyType><anyType>0.1</anyType></Ratios>
+      <SplitRatios><SplitRatio>0.9</SplitRatio><SplitRatio>0.1</SplitRatio><SplitRatio>0</SplitRatio></SplitRatios>
     </SimulationObject>
     <SimulationObject>
       <Type>DWSIM.UnitOperations.UnitOperations.Pump</Type>
