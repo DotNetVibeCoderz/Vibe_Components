@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Gravicode Studios (Kang Fadhil)",
+  "classifications": [ "OilGas", "Web", "Blazor", "Dashboard" ],
+  "identity": "OilGas.Templates.Blazor",
+  "name": "OilGas.Net Blazor HMI Dashboard",
+  "description": "A Blazor Server dashboard in the ISA-101 high-performance HMI style, showing a live simulated field with OilGas.Net charts.",
+  "shortName": "oilgas-blazor",
+  "sourceName": "OilGasBlazor1",
+  "preferNameDirectory": true,
+  "tags": { "language": "C#", "type": "project" }
+}

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Refinery</RootNamespace>
+    <Description>OilGas.Net refinery: crude assays, TBP/D86 conversion, ADU/VDU, FCC, hydrocracker, reformer and coker yield models, product blending, specifications and LP-based margin optimisation.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

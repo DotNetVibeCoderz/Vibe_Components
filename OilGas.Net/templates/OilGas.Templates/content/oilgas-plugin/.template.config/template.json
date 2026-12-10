@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Gravicode Studios (Kang Fadhil)",
+  "classifications": [ "OilGas", "Library", "Plugin" ],
+  "identity": "OilGas.Templates.Plugin",
+  "name": "OilGas.Net Plugin",
+  "description": "A class library implementing an OilGas.Net IOilGasPlugin that registers engineering calculators.",
+  "shortName": "oilgas-plugin",
+  "sourceName": "OilGasPlugin1",
+  "preferNameDirectory": true,
+  "tags": { "language": "C#", "type": "project" }
+}

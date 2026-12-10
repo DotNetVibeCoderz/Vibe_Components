@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Seismic</RootNamespace>
+    <Description>OilGas.Net seismic processing and interpretation: wavelets, synthetic seismograms and well ties, FFT filtering, AGC, NMO/stack, semblance velocity analysis, Dix, Kirchhoff migration, complex-trace and coherence attributes, horizon auto-tracking and depth conversion.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+    <ProjectReference Include="..\OilGas.Exploration\OilGas.Exploration.csproj" />
+  </ItemGroup>
+</Project>

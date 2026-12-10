@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Drilling</RootNamespace>
+    <Description>Drilling engineering: directional surveys and well planning, anti-collision, torque and drag, hydraulics, casing design, well control and drilling performance.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

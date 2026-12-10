@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Geology</RootNamespace>
+    <Description>OilGas.Net geological modeling: surfaces and structured 3D grids, IDW and ordinary kriging, variogram analysis, sequential Gaussian/indicator simulation, structural modeling, volumetrics and Eclipse GRDECL export.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

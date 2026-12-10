@@ -1,0 +1,18 @@
+@* Renders an OilGas.Visualization chart, heatmap, log layout or wiggle section as inline SVG. *@
+<div class="chart">@((MarkupString)_markup)</div>
+
+@code {
+    private static readonly SvgRenderer Renderer = new(ChartTheme.Hmi);
+    [Parameter] public Chart? Chart { get; set; }
+    [Parameter] public Heatmap? Heatmap { get; set; }
+    [Parameter] public LogLayout? Log { get; set; }
+    [Parameter] public (float[] Data, int Traces, int Samples, double DtMs)? Wiggle { get; set; }
+    private string _markup = "";
+
+    protected override void OnParametersSet() =>
+        _markup = Chart is not null ? Renderer.Render(Chart)
+            : Heatmap is not null ? Renderer.Render(Heatmap)
+            : Log is not null ? Renderer.Render(Log)
+            : Wiggle is { } w ? Renderer.RenderWiggle(w.Data, w.Traces, w.Samples, w.DtMs, "Seismic section (wiggle)")
+            : "";
+}

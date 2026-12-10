@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.CFD</RootNamespace>
+    <Description>OilGas.Net CFD: finite-volume convection-diffusion, heat conduction, Poisson/SOR, projection-method Navier-Stokes and Darcy porous-media flow with streamline tracing, with a pluggable native kernel.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

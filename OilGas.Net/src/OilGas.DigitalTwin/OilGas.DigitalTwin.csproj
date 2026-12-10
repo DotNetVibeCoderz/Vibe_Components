@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.DigitalTwin</RootNamespace>
+    <Description>OilGas.Net digital twin: twin graph with telemetry bindings, live engine with KPIs, anomaly detection, physics model comparators, historian recording, automatic work orders, facility/pipeline/refinery templates and a live demo oilfield.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+    <ProjectReference Include="..\OilGas.SCADA\OilGas.SCADA.csproj" />
+    <ProjectReference Include="..\OilGas.Historian\OilGas.Historian.csproj" />
+    <ProjectReference Include="..\OilGas.AssetManagement\OilGas.AssetManagement.csproj" />
+    <ProjectReference Include="..\OilGas.AI\OilGas.AI.csproj" />
+  </ItemGroup>
+</Project>

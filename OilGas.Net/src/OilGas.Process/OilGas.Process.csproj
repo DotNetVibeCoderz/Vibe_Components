@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Process</RootNamespace>
+    <Description>OilGas.Net process simulation: sequential-modular steady-state flowsheets with recycle convergence, flash separation, compressors, pumps, heat exchangers, shortcut distillation, reactors and equipment sizing.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

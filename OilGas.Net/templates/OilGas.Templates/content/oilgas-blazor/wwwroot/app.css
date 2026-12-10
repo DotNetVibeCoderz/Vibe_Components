@@ -1,0 +1,13 @@
+/* ISA-101 high-performance HMI: neutral greys, colour only for meaning. */
+:root { --console:#D3D7D5; --panel:#E8EBE9; --sunk:#C6CBC9; --ink:#1D2326; --graphite:#59646A; --process:#3D5D6C; --amber:#E39B12; }
+body { margin:0; padding:28px 40px; background:var(--console); color:var(--ink); font:15px/1.5 'IBM Plex Sans', sans-serif; }
+h1 { font:600 2.6rem/1 'Barlow Condensed', sans-serif; text-transform:uppercase; margin:8px 0 20px; }
+.tag { font:600 .75rem 'IBM Plex Mono', monospace; border:1px solid var(--graphite); padding:0 6px; border-radius:2px; background:var(--panel); }
+.readouts { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin-bottom:16px; }
+.readout { background:var(--sunk); border-left:4px solid var(--process); padding:8px 12px; display:grid; }
+.readout.warn { border-left-color:var(--amber); }
+.readout .k { font:600 .7rem 'IBM Plex Mono', monospace; text-transform:uppercase; color:var(--graphite); }
+.readout .v { font:600 1.5rem 'IBM Plex Mono', monospace; }
+.readout .u { font:.75rem 'IBM Plex Mono', monospace; color:var(--graphite); }
+.plate { background:var(--panel); padding:12px; border-radius:3px; border:1px solid #0002; }
+footer { margin-top:24px; font-size:.8rem; color:var(--graphite); }

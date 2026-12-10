@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Production</RootNamespace>
+    <Description>OilGas.Net production engineering: IPR models, Beggs-Brill and Hagedorn-Brown pressure traverses, nodal analysis, Arps/Duong decline curves, forecasting and artificial lift (ESP, gas lift, rod pump, PCP).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+    <ProjectReference Include="..\OilGas.Physics\OilGas.Physics.csproj" />
+    <ProjectReference Include="..\OilGas.Thermo\OilGas.Thermo.csproj" />
+  </ItemGroup>
+</Project>

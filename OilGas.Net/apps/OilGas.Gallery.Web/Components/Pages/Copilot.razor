@@ -1,0 +1,125 @@
+@page "/copilot"
+@using OilGas.AI.Llm
+
+<PageTitle>Engineering copilot · OilGas.Net Gallery</PageTitle>
+
+<header class="page-head">
+    <div class="tag"><b>AI-900</b> Digital oilfield · <span class="mono">OilGas.AI.Llm</span></div>
+    <h1>Engineering copilot</h1>
+    <p>An LLM assistant for petroleum engineers that calls OilGas.Net models as tools: ESP failure risk, ROP optimisation and
+        permeability from logs. It works with any OpenAI-compatible Chat Completions endpoint.</p>
+    <p lang="id" style="font-size:.88rem">Asisten LLM untuk insinyur perminyakan yang memanggil model OilGas.Net sebagai tool.</p>
+</header>
+
+<div class="grid two">
+    <section class="plate">
+        <h3>Connection</h3>
+        @if (_configured)
+        {
+            <div class="readout good"><div class="k">Endpoint</div><span class="mono" style="font-size:.82rem">@_options.BaseUrl</span></div>
+            <div class="readout" style="margin-top:8px"><div class="k">Model</div><span class="mono" style="font-size:.82rem">@_options.Model</span></div>
+        }
+        else
+        {
+            <div class="readout warn">
+                <div class="k">Not configured</div>
+                <p style="font-size:.85rem;margin:4px 0">Set these environment variables and restart the Gallery:</p>
+                <pre class="code" style="font-size:.75rem">OILGAS_LLM_API_KEY=...
+OILGAS_LLM_BASE_URL=https://api.openai.com/v1
+OILGAS_LLM_MODEL=gpt-4o-mini</pre>
+            </div>
+        }
+        <h3 style="margin-top:16px">Tools available</h3>
+        <ul class="mono" style="font-size:.78rem;padding-left:18px;margin:0">
+            @foreach (var t in _toolNames) { <li>@t</li> }
+        </ul>
+        <h3 style="margin-top:16px">Try</h3>
+        @foreach (var q in Suggestions)
+        {
+            <button class="btn ghost" style="display:block;width:100%;text-align:left;margin:4px 0;font-weight:400" @onclick="() => _input = q">@q</button>
+        }
+    </section>
+
+    <section class="plate" style="display:grid;gap:12px">
+        <h3>Conversation <small>@(_usage ?? "")</small></h3>
+        <div style="display:grid;gap:10px;max-height:560px;overflow:auto">
+            @if (_messages.Count == 0)
+            {
+                <p class="mono" style="color:var(--graphite);font-size:.82rem;margin:0">Ask a question to start. Tool calls appear inline as they run.</p>
+            }
+            @foreach (var m in _messages)
+            {
+                <div class="readout @(m.Role == "user" ? "" : m.Role == "tool" ? "warn" : m.Role == "error" ? "alarm" : "good")">
+                    <div class="k">@m.Role</div>
+                    <div style="white-space:pre-wrap;font-size:.9rem">@m.Text</div>
+                </div>
+            }
+        </div>
+        <textarea class="input" rows="3" style="text-align:left;font-family:var(--f-body)" @bind="_input" placeholder="Ask about a well, a pump or a log…"></textarea>
+        <div class="row">
+            <button class="btn attention" disabled="@(!_configured || _busy)" @onclick="Send">@(_busy ? "Thinking…" : "Send question")</button>
+            <button class="btn ghost" @onclick="Reset">New conversation</button>
+        </div>
+    </section>
+</div>
+
+@code {
+    private static readonly string[] Suggestions =
+    [
+        "Our ESP on WELL-02 shows vibration 6.5 mm/s, motor current 48 A, motor temperature 290 °F, intake pressure 450 psi at 58 Hz. What is the failure risk and what should we do?",
+        "Optimise WOB and RPM for 8,500 ft with rock strength 18 ksi, mud weight 10.5 ppg and 550 gpm.",
+        "Estimate permeability for porosity 0.21, GR 45 API, RHOB 2.32 g/cc, RT 25 ohm·m. Is this a good completion candidate?"
+    ];
+
+    private readonly LlmOptions _options = LlmOptions.FromEnvironment();
+    private bool _configured;
+    private OilGasCopilot? _copilot;
+    private readonly List<(string Role, string Text)> _messages = [];
+    private string[] _toolNames = [];
+    private string _input = "";
+    private bool _busy;
+    private string? _usage;
+
+    protected override void OnInitialized()
+    {
+        var tools = CopilotTools.CreateDefault();
+        _toolNames = tools.Tools.Select(t => t.Name).ToArray();
+        _configured = !string.IsNullOrWhiteSpace(_options.ApiKey);
+        if (_configured)
+        {
+            _copilot = new OilGasCopilot(new OpenAiChatClient(_options), tools);
+            _copilot.ToolInvoked += (call, result) => InvokeAsync(() =>
+            {
+                _messages.Add(("tool", $"{call.Name}({call.ArgumentsJson}) → {result}"));
+                StateHasChanged();
+            });
+        }
+    }
+
+    private async Task Send()
+    {
+        if (_copilot is null || string.IsNullOrWhiteSpace(_input)) return;
+        var q = _input.Trim();
+        _input = "";
+        _messages.Add(("user", q));
+        _busy = true;
+        try
+        {
+            var answer = await _copilot.AskAsync(q);
+            _messages.Add(("copilot", answer));
+            if (_copilot.LastUsage is { } u) _usage = $"{u.TotalTokens:N0} tokens";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException)
+        {
+            _messages.Add(("error", $"The request to the LLM endpoint failed: {ex.Message}. Check the API key, base URL and model, then send the question again."));
+        }
+        finally { _busy = false; }
+    }
+
+    private void Reset()
+    {
+        _copilot?.Reset();
+        _messages.Clear();
+        _usage = null;
+    }
+}

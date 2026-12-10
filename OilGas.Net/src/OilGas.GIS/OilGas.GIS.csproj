@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.GIS</RootNamespace>
+    <Description>Oil and gas GIS: WGS84 geodesy, UTM, datum shifts, feature layers, GeoJSON and KML, spatial operations, pipeline chainage and web map tiles.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

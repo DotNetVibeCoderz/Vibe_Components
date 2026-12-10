@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Core</RootNamespace>
+    <Description>OilGas.Net core: oilfield units of measure, domain events, plugin system, time series and serialization.</Description>
+  </PropertyGroup>
+</Project>

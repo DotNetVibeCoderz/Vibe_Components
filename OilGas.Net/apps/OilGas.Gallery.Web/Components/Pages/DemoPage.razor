@@ -1,0 +1,171 @@
+@page "/demo/{Slug}"
+
+@if (_demo is null)
+{
+    <div class="page-head">
+        <h1>Use case not found</h1>
+        <p>No Gallery use case has the tag “@Slug”. Pick one from the depth column on the left.</p>
+    </div>
+}
+else
+{
+    <PageTitle>@_demo.Tag @_demo.Title · OilGas.Net Gallery</PageTitle>
+    <header class="page-head">
+        <div class="tag"><b>@_demo.Tag</b> @Catalog.Info(_demo.Stratum).Name · <span class="mono">@_demo.Module</span></div>
+        <h1>@_demo.Title</h1>
+        <p>@_demo.Summary</p>
+        <p lang="id" style="font-size:.88rem">@_demo.SummaryId</p>
+    </header>
+
+    <div class="grid two">
+        <section class="plate" aria-label="Inputs">
+            <h3>Inputs <small>@_demo.Parameters.Count parameters</small></h3>
+            @foreach (var prm in _demo.Parameters)
+            {
+                <div class="field">
+                    <label for="@prm.Key">@prm.Label @if (prm.Unit.Length > 0) { <small>@prm.Unit</small> }</label>
+                    @if (prm.Options is { } opts)
+                    {
+                        <select id="@prm.Key" value="@((int)_values[prm.Key])" @onchange="e => Set(prm.Key, e.Value)">
+                            @for (int i = 0; i < opts.Length; i++)
+                            {
+                                <option value="@i">@opts[i]</option>
+                            }
+                        </select>
+                    }
+                    else
+                    {
+                        <input id="@prm.Key" type="number" step="any" value="@_values[prm.Key].ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                               @onchange="e => Set(prm.Key, e.Value)" />
+                    }
+                </div>
+            }
+            <div class="row" style="margin-top:12px">
+                <button class="btn attention" disabled="@_busy" @onclick="Run">@(_busy ? "Computing…" : "Run calculation")</button>
+                <button class="btn ghost" @onclick="Reset">Reset inputs</button>
+            </div>
+            @if (_elapsed is not null)
+            {
+                <p class="mono" style="font-size:.72rem;color:var(--graphite);margin:10px 0 0">@_elapsed</p>
+            }
+            @if (_error is not null)
+            {
+                <div class="readout alarm" style="margin-top:12px"><div class="k">Calculation stopped</div><div style="font-size:.85rem">@_error</div></div>
+            }
+        </section>
+
+        <section class="grid" aria-label="Results">
+            @if (_result is not null)
+            {
+                @if (_result.Readouts.Count > 0)
+                {
+                    <div class="plate"><h3>Results</h3><Readouts Items="_result.Readouts" /></div>
+                }
+                @if (_result.Scene is not null)
+                {
+                    <SceneView Scene="_result.Scene" Title="@_result.Scene.Title" />
+                }
+                @foreach (var l in _result.Logs)
+                {
+                    <div class="plate" style="overflow-x:auto"><Svg Log="l" /></div>
+                }
+                @foreach (var c in _result.Charts)
+                {
+                    <div class="plate"><Svg Chart="c" /></div>
+                }
+                @foreach (var h in _result.Heatmaps)
+                {
+                    <div class="plate"><Svg Heatmap="h" /></div>
+                }
+                @if (_result.Wiggle is { } w)
+                {
+                    <div class="plate"><Svg Wiggle="w" /></div>
+                }
+                @foreach (var t in _result.Tables)
+                {
+                    <div class="plate" style="overflow-x:auto">
+                        <h3>@t.Title</h3>
+                        <table class="data">
+                            <thead><tr>@foreach (var h in t.Headers) { <th>@h</th> }</tr></thead>
+                            <tbody>
+                                @foreach (var row in t.Rows)
+                                {
+                                    <tr>@for (int i = 0; i < row.Length; i++) { <td class="@(IsNumber(row[i]) ? "num" : "")">@row[i]</td> }</tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+                @foreach (var n in _result.Notes)
+                {
+                    <p style="margin:0;font-size:.85rem;color:var(--graphite)">@n</p>
+                }
+            }
+            <details class="code plate" open>
+                <summary>Sample code · C#</summary>
+                <pre class="code"><code>@_demo.Code</code></pre>
+            </details>
+        </section>
+    </div>
+}
+
+@code {
+    [Parameter] public string Slug { get; set; } = "";
+    private Demo? _demo;
+    private Dictionary<string, double> _values = [];
+    private DemoResult? _result;
+    private string? _error;
+    private string? _elapsed;
+
+    private static bool IsNumber(string s) =>
+        double.TryParse(s.Replace(",", ""), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out _);
+
+    private bool _busy;
+    private int _runId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var d = Catalog.Find(Slug);
+        if (ReferenceEquals(d, _demo)) return;
+        _demo = d;
+        _result = null;
+        if (_demo is null) return;
+        _values = _demo.Defaults();
+        await Run();
+    }
+
+    private void Set(string key, object? raw)
+    {
+        if (double.TryParse(raw?.ToString(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v))
+            _values[key] = v;
+    }
+
+    private async Task Reset() { if (_demo is not null) { _values = _demo.Defaults(); await Run(); } }
+
+    /// <summary>Runs the calculation off the UI thread so long simulations never block the circuit.</summary>
+    private async Task Run()
+    {
+        if (_demo is null) return;
+        var demo = _demo;
+        var inputs = new Dictionary<string, double>(_values);
+        int id = ++_runId;
+        _busy = true;
+        _elapsed = "Computing…";
+        StateHasChanged();
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            var result = await Task.Run(() => demo.RunCached(inputs));
+            if (id != _runId) return;          // a newer run superseded this one
+            _result = result;
+            _error = null;
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or ArithmeticException)
+        {
+            if (id != _runId) return;
+            _error = ex.Message + " Adjust the inputs and run again.";
+        }
+        _busy = false;
+        _elapsed = $"Computed in {sw.Elapsed.TotalMilliseconds:N1} ms";
+    }
+}

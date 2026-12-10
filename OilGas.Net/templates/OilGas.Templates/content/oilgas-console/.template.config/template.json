@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Gravicode Studios (Kang Fadhil)",
+  "classifications": [ "OilGas", "Console", "Engineering" ],
+  "identity": "OilGas.Templates.Console",
+  "name": "OilGas.Net Engineering Console",
+  "description": "A console app that runs a well study: PVT, nodal analysis and decline forecast with OilGas.Net, and writes an HTML report.",
+  "shortName": "oilgas-console",
+  "sourceName": "OilGasConsole1",
+  "preferNameDirectory": true,
+  "tags": { "language": "C#", "type": "project" }
+}

@@ -1,0 +1,13 @@
+bin/
+obj/
+target/
+artifacts/
+TestResults/
+*.user
+*.suo
+.vs/
+.idea/
+*.nupkg
+*.snupkg
+# Prebuilt Rust kernels placed by CI before packing
+native/runtimes/

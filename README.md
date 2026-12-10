@@ -19,6 +19,7 @@ Each component is a self-contained folder with its own solution, docs (English a
 | [**GDAL.Net**](GDAL.Net) | GDAL for modern .NET: read, write, convert, reproject and analyse 200+ raster and vector formats, with Rust kernels and Blazor/Avalonia components. | [`Gravicode.GDAL.Net*`](https://www.nuget.org/packages?q=Gravicode.GDAL.Net) · 1.0.0 | [![GDAL.Net](https://github.com/DotNetVibeCoderz/Vibe_Components/actions/workflows/gdal-net.yml/badge.svg)](https://github.com/DotNetVibeCoderz/Vibe_Components/actions/workflows/gdal-net.yml) |
 | [**GnuRadio.Net**](GnuRadio.Net) | Software-defined radio and DSP for .NET modelled on GNU Radio: flowgraphs, filters, FFT, modulation, FEC, SDR hardware and live instruments. | [`GnuRadio.Net*`](https://www.nuget.org/packages?q=GnuRadio.Net) · 0.1.0 | [![GnuRadio.Net](https://github.com/DotNetVibeCoderz/Vibe_Components/actions/workflows/gnuradio-net.yml/badge.svg)](https://github.com/DotNetVibeCoderz/Vibe_Components/actions/workflows/gnuradio-net.yml) |
 | [**Medical.Net**](Medical.Net) | Comprehensive medical platform for .NET: FHIR R4 (Firely) with IPS and SATUSEHAT, HL7 v2 (NHapi) with MLLP, DICOM (fo-dicom) with DICOMweb and C-STORE, SNOMED CT / ICD-10 / LOINC / RxNorm, clinical scores, NRules decision support, EF Core EMR, de-identification, ECG/HRV, ML.NET risk models, a Claude-powered clinical assistant and CT haemorrhage screening (MONAI service). Rust kernels, Blazor and Avalonia gallery, CLI and templates. | [`Medical.*`](https://www.nuget.org/packages?q=Medical.Core) · 1.0.0 | [![Medical.Net](https://github.com/DotNetVibeCoderz/Vibe_Components/actions/workflows/medical-net.yml/badge.svg)](https://github.com/DotNetVibeCoderz/Vibe_Components/actions/workflows/medical-net.yml) |
+| [**OilGas.Net**](OilGas.Net) | Unified open platform for upstream, midstream, downstream and digital oilfield on .NET 10 + Rust: SEG-Y and seismic processing, kriging and SGS geomodelling, LAS/DLIS and petrophysics (Indonesia equation), Peng-Robinson/SRK flash and black-oil PVT, IMPES black-oil reservoir simulator, material balance and well testing, well planning, torque & drag and kill sheets, nodal analysis, decline curves and artificial lift, pipeline hydraulics, water hammer and leak detection, flow assurance, process flowsheets, refinery models with LP crude slate, Modbus/MQTT/DNP3 SCADA, swinging-door historian, RBI and Weibull, pure C# ML and an LLM engineering copilot with tools, and a live digital twin. Rust native engine, Blazor (Three.js) and Avalonia (ThreeNet) gallery, CLI and templates. | [`OilGas.*`](https://www.nuget.org/packages?q=OilGas) · 1.0.0 | [![OilGas.Net](https://github.com/DotNetVibeCoderz/Vibe_Components/actions/workflows/oilgas-net.yml/badge.svg)](https://github.com/DotNetVibeCoderz/Vibe_Components/actions/workflows/oilgas-net.yml) |
 | [**OpenSceneGraph.Net**](OpenSceneGraph.Net) | .NET scene graph for OpenSceneGraph: managed core, native OSG 3.6.5 runtime, OpenGL/WebGL renderers, Avalonia and Blazor components. | [`OpenSceneGraph.Net*`](https://www.nuget.org/packages?q=OpenSceneGraph.Net) · 0.1.0 | [![OpenSceneGraph.Net](https://github.com/DotNetVibeCoderz/Vibe_Components/actions/workflows/openscenegraph-net.yml/badge.svg)](https://github.com/DotNetVibeCoderz/Vibe_Components/actions/workflows/openscenegraph-net.yml) |
 
 ## Agritech.Net
@@ -104,6 +105,20 @@ dotnet tool install -g Medical.Cli             # medical news2 --rr 24 --spo2 93
 ```
 
 See the [Medical.Net README](Medical.Net/README.md) ([Bahasa Indonesia](Medical.Net/README.id.md)) and its [documentation](Medical.Net/docs/en/README.md).
+
+## OilGas.Net
+
+<p align="center"><img src="OilGas.Net/assets/icon-128.png" width="96" alt="OilGas.Net logo" /></p>
+
+![OilGas.Net Gallery](OilGas.Net/docs/images/gallery-web-home.png)
+
+```bash
+dotnet add package OilGas.Production          # IPR, Beggs-Brill VLP, nodal analysis, decline curves, ESP
+dotnet new install OilGas.Templates           # oilgas-console / -blazor / -avalonia / -plugin
+dotnet tool install -g OilGas.Cli             # oilgas nodal --pr 3500 --pi 2.5 · oilgas las interpret well.las
+```
+
+See the [OilGas.Net README](OilGas.Net/README.md) and its documentation ([English](OilGas.Net/docs/en/README.md) · [Bahasa Indonesia](OilGas.Net/docs/id/README.md)).
 
 ## Repository conventions
 

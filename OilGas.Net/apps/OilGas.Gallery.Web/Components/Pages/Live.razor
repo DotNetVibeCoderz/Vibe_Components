@@ -1,0 +1,151 @@
+@page "/live"
+@using OilGas.DigitalTwin
+@implements IAsyncDisposable
+
+<PageTitle>Live field · OilGas.Net Gallery</PageTitle>
+
+<header class="page-head">
+    <div class="tag"><b>OF-001</b> Digital oilfield · <span class="mono">OilGas.SCADA · Historian · DigitalTwin · AI · AssetManagement</span></div>
+    <h1>Live field</h1>
+    <p>A simulated offshore field running end to end: SCADA tags are scanned, alarmed (ISA-18.2), archived with swinging-door
+        compression, fed to the digital twin, and screened by streaming anomaly detectors that raise work orders.
+        Inject a fault and watch the chain react.</p>
+    <p lang="id" style="font-size:.88rem">Lapangan simulasi berjalan ujung ke ujung: SCADA → alarm → historian → digital twin → deteksi anomali → work order.</p>
+</header>
+
+@if (_frame is null)
+{
+    <div class="plate">Starting the field simulation…</div>
+}
+else
+{
+    <div class="row" style="margin-bottom:14px">
+        <span class="tag"><b>SIM</b> @_frame.SimulationTime.ToString("yyyy-MM-dd HH:mm") · ×@_speed</span>
+        <button class="btn @(_running ? "ghost" : "attention")" @onclick="Toggle">@(_running ? "Pause" : "Resume")</button>
+        <select class="input" style="width:auto" @bind="_speed">
+            <option value="10">10 s / tick</option><option value="30">30 s / tick</option><option value="120">2 min / tick</option>
+        </select>
+        <span style="flex:1"></span>
+        <button class="btn ghost" @onclick="() => Inject(DemoScenario.EspDegradation)">ESP degradation · W02</button>
+        <button class="btn ghost" @onclick="() => Inject(DemoScenario.PipelineLeak)">Pipeline leak</button>
+        <button class="btn ghost" @onclick="() => Inject(DemoScenario.CompressorTrip)">Compressor trip</button>
+        <button class="btn ghost" @onclick="() => Inject(DemoScenario.WellSlugging)">Slugging · W03</button>
+        <button class="btn" @onclick="Clear">Clear faults</button>
+    </div>
+
+    @if (_frame.ActiveFaults.Count > 0)
+    {
+        <div class="readout warn" style="margin-bottom:12px"><div class="k">Injected faults</div>@string.Join(", ", _frame.ActiveFaults)</div>
+    }
+
+    <div class="plate" style="margin-bottom:16px"><h3>Field KPIs</h3><Readouts Items="_frame.Kpis" /></div>
+
+    <div class="grid cols-2">
+        <div class="plate">
+            <h3>Wells <small>health from the twin</small></h3>
+            <table class="data">
+                <thead><tr><th>Well</th><th>Health</th><th class="num">WHP psi</th><th class="num">Oil STB/d</th><th class="num">ESP A</th><th class="num">Vib mm/s</th></tr></thead>
+                <tbody>
+                    @foreach (var w in _frame.Wells)
+                    {
+                        <tr style="@(w.Health == "Alarm" ? "background:#f3d9dc" : w.Health == "Warning" ? "background:#f7e9c9" : "")">
+                            <td>@w.Name</td><td>@w.Health</td><td class="num">@Fmt.N(w.Whp, 0)</td><td class="num">@Fmt.N(w.OilRate, 0)</td>
+                            <td class="num">@Fmt.N(w.EspAmps, 1)</td><td class="num">@Fmt.N(w.EspVibration, 2)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <div class="plate">
+            <h3>Alarms <small>@_frame.Alarms.Count active</small> <button class="btn ghost" style="padding:2px 8px;font-size:.7rem" @onclick="Ack">Acknowledge all</button></h3>
+            @if (_frame.Alarms.Count == 0)
+            {
+                <p class="mono" style="color:var(--graphite);font-size:.8rem;margin:0">No active alarms. The process is within limits.</p>
+            }
+            @foreach (var a in _frame.Alarms)
+            {
+                <div class="alarm-row @(a.Priority.ToString() switch { "Critical" or "High" => "p1", "Medium" => "p2", _ => "p3" })">
+                    <span>@a.Timestamp.ToString("HH:mm:ss")</span><span>@a.TagName</span><span>@a.Type · @Fmt.N(a.Value, 1) vs @Fmt.N(a.Limit, 1)</span><span>@a.State</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="grid cols-2" style="margin-top:16px">
+        @foreach (var c in _frame.Trends)
+        {
+            <div class="plate"><Svg Chart="c" /></div>
+        }
+    </div>
+
+    <div class="grid cols-2" style="margin-top:16px">
+        <div class="plate">
+            <h3>Anomalies <small>streaming detectors</small></h3>
+            @if (_frame.Anomalies.Count == 0) { <p class="mono" style="color:var(--graphite);font-size:.8rem;margin:0">No anomalies detected yet.</p> }
+            <table class="data">
+                @foreach (var an in _frame.Anomalies)
+                {
+                    <tr><td>@an.Timestamp.ToString("HH:mm")</td><td>@an.Tag</td><td class="num">@Fmt.N(an.Value, 2)</td><td class="num">exp @Fmt.N(an.Expected, 2)</td><td>@an.Detector</td></tr>
+                }
+            </table>
+        </div>
+        <div class="plate">
+            <h3>Work orders <small>auto-created from anomalies</small></h3>
+            @if (_frame.WorkOrders.Count == 0) { <p class="mono" style="color:var(--graphite);font-size:.8rem;margin:0">No work orders yet.</p> }
+            <table class="data">
+                @foreach (var wo in _frame.WorkOrders)
+                {
+                    <tr><td>@wo.Id</td><td>@wo.Asset</td><td>@wo.Title</td><td>@wo.Priority</td><td>@wo.Status</td></tr>
+                }
+            </table>
+        </div>
+    </div>
+
+    <details class="code plate" style="margin-top:16px">
+        <summary>Sample code · C#</summary>
+        <pre class="code"><code>using OilGas.DigitalTwin;
+
+await using var field = await DemoOilfield.StartAsync(new DemoOilfieldOptions { WellCount = 4 });
+field.InjectFault(DemoScenario.EspDegradation, target: 1);
+field.Twin.AnomalyDetected += a => Console.WriteLine($"{a.Tag} anomalous: {a.Value:N2}");
+var snapshot = field.GetSnapshot();          // KPIs, node health, anomalies, model residuals, alerts
+var trend = field.Historian.ReadPlot("FIELD.QO", from, to, pixels: 600);</code></pre>
+    </details>
+}
+
+@code {
+    private LiveField? _live;
+    private LiveFrame? _frame;
+    private Timer? _timer;
+    private bool _running = true;
+    private int _speed = 30;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _live = new LiveField();
+        await _live.WarmUpAsync(TimeSpan.FromMinutes(30));   // build 30 minutes of history
+        _frame = _live.Frame(TimeSpan.FromMinutes(30));
+        _timer = new Timer(_ => _ = InvokeAsync(Tick), null, 1000, 1000);
+    }
+
+    private async Task Tick()
+    {
+        if (_live is null || !_running) return;
+        if (await _live.StepAsync(TimeSpan.FromSeconds(_speed)))
+        {
+            _frame = _live.Frame(TimeSpan.FromMinutes(30));
+            StateHasChanged();
+        }
+    }
+
+    private void Toggle() => _running = !_running;
+    private void Inject(DemoScenario s) => _live?.Inject(s, s switch { DemoScenario.EspDegradation => 1, DemoScenario.WellSlugging => 2, _ => 0 });
+    private void Clear() => _live?.ClearFaults();
+    private void Ack() => _live?.AcknowledgeAll();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_timer is not null) await _timer.DisposeAsync();
+        if (_live is not null) await _live.DisposeAsync();
+    }
+}

@@ -1,0 +1,52 @@
+<Solution>
+  <Folder Name="/apps/">
+    <Project Path="apps/OilGas.Gallery.Desktop/OilGas.Gallery.Desktop.csproj" />
+    <Project Path="apps/OilGas.Gallery.Shared/OilGas.Gallery.Shared.csproj" />
+    <Project Path="apps/OilGas.Gallery.Web/OilGas.Gallery.Web.csproj" />
+  </Folder>
+  <Folder Name="/samples/" />
+  <Folder Name="/samples/generators/">
+    <Project Path="samples/generators/OilGas.Subsurface.SampleGen/OilGas.Subsurface.SampleGen.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/OilGas.AI/OilGas.AI.csproj" />
+    <Project Path="src/OilGas.AssetManagement/OilGas.AssetManagement.csproj" />
+    <Project Path="src/OilGas.CFD/OilGas.CFD.csproj" />
+    <Project Path="src/OilGas.Core/OilGas.Core.csproj" />
+    <Project Path="src/OilGas.DigitalTwin/OilGas.DigitalTwin.csproj" />
+    <Project Path="src/OilGas.Drilling/OilGas.Drilling.csproj" />
+    <Project Path="src/OilGas.Exploration/OilGas.Exploration.csproj" />
+    <Project Path="src/OilGas.FlowAssurance/OilGas.FlowAssurance.csproj" />
+    <Project Path="src/OilGas.Geology/OilGas.Geology.csproj" />
+    <Project Path="src/OilGas.GIS/OilGas.GIS.csproj" />
+    <Project Path="src/OilGas.Historian/OilGas.Historian.csproj" />
+    <Project Path="src/OilGas.Interop.Rust/OilGas.Interop.Rust.csproj" />
+    <Project Path="src/OilGas.Math/OilGas.Math.csproj" />
+    <Project Path="src/OilGas.Physics/OilGas.Physics.csproj" />
+    <Project Path="src/OilGas.Pipeline/OilGas.Pipeline.csproj" />
+    <Project Path="src/OilGas.Process/OilGas.Process.csproj" />
+    <Project Path="src/OilGas.Production/OilGas.Production.csproj" />
+    <Project Path="src/OilGas.Refinery/OilGas.Refinery.csproj" />
+    <Project Path="src/OilGas.Reservoir/OilGas.Reservoir.csproj" />
+    <Project Path="src/OilGas.SCADA/OilGas.SCADA.csproj" />
+    <Project Path="src/OilGas.Seismic/OilGas.Seismic.csproj" />
+    <Project Path="src/OilGas.Thermo/OilGas.Thermo.csproj" />
+    <Project Path="src/OilGas.Visualization/OilGas.Visualization.csproj" />
+    <Project Path="src/OilGas.WellLog/OilGas.WellLog.csproj" />
+  </Folder>
+  <Folder Name="/templates/">
+    <Project Path="templates/OilGas.Templates/OilGas.Templates.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/OilGas.Core.Tests/OilGas.Core.Tests.csproj" />
+    <Project Path="tests/OilGas.Engineering.Tests/OilGas.Engineering.Tests.csproj" />
+    <Project Path="tests/OilGas.Facilities.Tests/OilGas.Facilities.Tests.csproj" />
+    <Project Path="tests/OilGas.Fluids.Tests/OilGas.Fluids.Tests.csproj" />
+    <Project Path="tests/OilGas.Gallery.Tests/OilGas.Gallery.Tests.csproj" />
+    <Project Path="tests/OilGas.Operations.Tests/OilGas.Operations.Tests.csproj" />
+    <Project Path="tests/OilGas.Subsurface.Tests/OilGas.Subsurface.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/OilGas.Cli/OilGas.Cli.csproj" />
+  </Folder>
+</Solution>

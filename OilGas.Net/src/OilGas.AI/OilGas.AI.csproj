@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.AI</RootNamespace>
+    <Description>OilGas.Net AI: pure C# machine learning (regression, trees, forests, boosting, k-means, isolation forest, forecasting), oil &amp; gas models (production forecasting, ESP failure, ROP optimisation, permeability, virtual flow metering) and an LLM copilot with tool calling.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Numerics</RootNamespace>
+    <Description>OilGas.Net math: dense linear algebra, tridiagonal solver, statistics, root finding, optimization (Nelder-Mead, Levenberg-Marquardt), Kalman filter, interpolation and random sampling.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <PackageReference Include="System.Numerics.Tensors" />
+  </ItemGroup>
+</Project>

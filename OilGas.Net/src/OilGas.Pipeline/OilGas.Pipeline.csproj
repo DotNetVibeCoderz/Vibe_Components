@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Pipeline</RootNamespace>
+    <Description>OilGas.Net pipeline hydraulics: liquid and gas steady-state flow, network solver, water-hammer MOC and gas transients, leak detection and integrity (B31.8/B31.4/B31G/RSTRENG).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Interop.Rust</RootNamespace>
+    <Description>OilGas.Net native performance engine bridge: P/Invoke (LibraryImport, NativeAOT-ready) bindings to the Rust oilgas_native library (EOS, flash, SEG-Y IBM float, AGC, Poisson SOR, sparse PCG, Nelder-Mead) with transparent managed fallbacks.</Description>
+    <NativeCrateDir>$(MSBuildThisFileDirectory)..\..\native\oilgas-native\</NativeCrateDir>
+    <!-- CI places prebuilt kernels for every runtime here: native/runtimes/<rid>/native/<file> -->
+    <PrebuiltRuntimesDir>$(MSBuildThisFileDirectory)..\..\native\runtimes\</PrebuiltRuntimesDir>
+    <NativeRid Condition="'$(NativeRid)' == '' And $([MSBuild]::IsOSPlatform('Windows'))">win-x64</NativeRid>
+    <NativeRid Condition="'$(NativeRid)' == '' And $([MSBuild]::IsOSPlatform('Linux'))">linux-x64</NativeRid>
+    <NativeRid Condition="'$(NativeRid)' == '' And $([MSBuild]::IsOSPlatform('OSX'))">osx-arm64</NativeRid>
+    <NativeFileName Condition="$([MSBuild]::IsOSPlatform('Windows'))">oilgas_native.dll</NativeFileName>
+    <NativeFileName Condition="$([MSBuild]::IsOSPlatform('Linux'))">liboilgas_native.so</NativeFileName>
+    <NativeFileName Condition="$([MSBuild]::IsOSPlatform('OSX'))">liboilgas_native.dylib</NativeFileName>
+    <NativeBinary>$(NativeCrateDir)target\release\$(NativeFileName)</NativeBinary>
+    <HasPrebuiltRuntimes Condition="Exists('$(PrebuiltRuntimesDir)')">true</HasPrebuiltRuntimes>
+    <!-- Set OilGasBuildNative=false to skip invoking cargo (managed fallbacks are used at runtime). -->
+    <OilGasBuildNative Condition="'$(OilGasBuildNative)' == '' And '$(HasPrebuiltRuntimes)' == 'true'">false</OilGasBuildNative>
+    <OilGasBuildNative Condition="'$(OilGasBuildNative)' == ''">true</OilGasBuildNative>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+
+  <!-- Release builds from CI: pack every prebuilt runtime, and copy the current platform's kernel next to the assembly. -->
+  <ItemGroup Condition="'$(HasPrebuiltRuntimes)' == 'true'">
+    <None Include="$(PrebuiltRuntimesDir)**\*" Pack="true" PackagePath="runtimes/" Visible="false" />
+    <None Include="$(PrebuiltRuntimesDir)$(NativeRid)\native\$(NativeFileName)" Condition="Exists('$(PrebuiltRuntimesDir)$(NativeRid)\native\$(NativeFileName)')"
+          Link="$(NativeFileName)" CopyToOutputDirectory="PreserveNewest" Pack="false" Visible="false" />
+  </ItemGroup>
+
+  <!-- Local builds: build the Rust crate when cargo is available. Failures are non-fatal: the managed fallback is always present. -->
+  <Target Name="BuildRustNative" BeforeTargets="BeforeBuild" Condition="'$(OilGasBuildNative)' == 'true'">
+    <Exec Command="cargo build --release --quiet" WorkingDirectory="$(NativeCrateDir)" ContinueOnError="true" StandardOutputImportance="low">
+      <Output TaskParameter="ExitCode" PropertyName="CargoExitCode" />
+    </Exec>
+    <Message Importance="high" Text="oilgas_native: cargo not available or build failed (exit $(CargoExitCode)); managed fallbacks will be used." Condition="'$(CargoExitCode)' != '0'" />
+    <!-- Added here (not at evaluation) so a fresh clone gets the binary on its very first build. -->
+    <ItemGroup Condition="Exists('$(NativeBinary)')">
+      <None Include="$(NativeBinary)" Link="$(NativeFileName)" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="runtimes/$(NativeRid)/native/" Visible="false" />
+    </ItemGroup>
+  </Target>
+
+  <!-- `dotnet pack` without a preceding build in the same invocation: include the locally built binary if present. -->
+  <ItemGroup Condition="'$(HasPrebuiltRuntimes)' != 'true' And '$(OilGasBuildNative)' != 'true' And Exists('$(NativeBinary)')">
+    <None Include="$(NativeBinary)" Link="$(NativeFileName)" CopyToOutputDirectory="PreserveNewest" Pack="true" PackagePath="runtimes/$(NativeRid)/native/" Visible="false" />
+  </ItemGroup>
+</Project>

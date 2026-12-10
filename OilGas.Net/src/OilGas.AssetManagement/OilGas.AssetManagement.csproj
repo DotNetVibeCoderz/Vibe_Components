@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.AssetManagement</RootNamespace>
+    <Description>OilGas.Net asset management: ISO 14224 asset hierarchy, criticality, work orders, preventive maintenance scheduling, spare parts (EOQ), RBI (API 580/581), corrosion remaining life (API 510/570), reliability (MTBF, Weibull) and maintenance KPIs.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,145 @@
+name: OilGas.Net
+
+# CI for every change under OilGas.Net/, and NuGet publishing when a tag like oilgas-net-v1.0.0 is pushed
+# (or when started manually with "publish" ticked). Uses the NUGET_API_KEY repository secret.
+# The Rust native engine is built for every runtime and packed into OilGas.Interop.Rust (runtimes/<rid>/native).
+
+on:
+  push:
+    branches: [main]
+    paths: ["OilGas.Net/**", ".github/workflows/oilgas-net.yml"]
+    tags: ["oilgas-net-v*"]
+  pull_request:
+    paths: ["OilGas.Net/**", ".github/workflows/oilgas-net.yml"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "Publish packages to NuGet"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: oilgas-net-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+jobs:
+  kernels:
+    name: Rust engine (${{ matrix.rid }})
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - { os: windows-latest,   target: x86_64-pc-windows-msvc,    rid: win-x64,     file: oilgas_native.dll }
+          - { os: ubuntu-22.04,     target: x86_64-unknown-linux-gnu,  rid: linux-x64,   file: liboilgas_native.so }
+          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, rid: linux-arm64, file: liboilgas_native.so }
+          - { os: macos-latest,     target: aarch64-apple-darwin,      rid: osx-arm64,   file: liboilgas_native.dylib }
+          - { os: macos-latest,     target: x86_64-apple-darwin,       rid: osx-x64,     file: liboilgas_native.dylib }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: OilGas.Net/native/oilgas-native
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Rust toolchain
+        shell: bash
+        run: |
+          rustup update stable --no-self-update
+          rustup target add ${{ matrix.target }}
+
+      - name: Test
+        if: matrix.target != 'x86_64-apple-darwin'
+        run: cargo test --release
+
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: oilgas-kernels-${{ matrix.rid }}
+          path: OilGas.Net/native/oilgas-native/target/${{ matrix.target }}/release/${{ matrix.file }}
+          if-no-files-found: error
+
+  build:
+    needs: kernels
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: OilGas.Net
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: OilGas.Net/global.json
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: oilgas-kernels-*
+          path: kernels
+
+      - name: Place Rust kernels
+        run: |
+          for d in ../kernels/oilgas-kernels-*; do
+            rid="${d##*oilgas-kernels-}"
+            mkdir -p "native/runtimes/$rid/native"
+            cp "$d"/* "native/runtimes/$rid/native/"
+          done
+          find native/runtimes -type f
+
+      - name: Version
+        id: version
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/oilgas-net-v* ]]; then
+            echo "args=-p:Version=${GITHUB_REF#refs/tags/oilgas-net-v}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build
+        run: dotnet build OilGas.Net.slnx -c Release -p:OilGasBuildNative=false ${{ steps.version.outputs.args }}
+
+      - name: Test
+        run: dotnet test OilGas.Net.slnx -c Release --no-build
+
+      - name: Pack
+        run: |
+          for p in src/*/ tools/OilGas.Cli templates/OilGas.Templates; do
+            dotnet pack "$p" -c Release --no-build -p:OilGasBuildNative=false -p:PackageOutputPath="$(pwd -W)/artifacts/packages" ${{ steps.version.outputs.args }}
+          done
+          ls artifacts/packages
+
+      - name: Verify native runtimes in package
+        run: unzip -l artifacts/packages/OilGas.Interop.Rust.*.nupkg | grep runtimes/
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: oilgas-net-packages
+          path: OilGas.Net/artifacts/packages/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/oilgas-net-v') || (github.event_name == 'workflow_dispatch' && inputs.publish)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: oilgas-net-packages
+          path: packages
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Push to NuGet
+        working-directory: packages
+        env:
+          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+        run: dotnet nuget push "*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate

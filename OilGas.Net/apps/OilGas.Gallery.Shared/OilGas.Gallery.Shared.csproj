@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Gallery.Shared</RootNamespace>
+    <Description>OilGas.Net Gallery use-case catalog shared by the Blazor and Avalonia Gallery apps.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Math\OilGas.Math.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Visualization\OilGas.Visualization.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Interop.Rust\OilGas.Interop.Rust.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Drilling\OilGas.Drilling.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Reservoir\OilGas.Reservoir.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.GIS\OilGas.GIS.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Thermo\OilGas.Thermo.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Production\OilGas.Production.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.FlowAssurance\OilGas.FlowAssurance.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.WellLog\OilGas.WellLog.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Exploration\OilGas.Exploration.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Seismic\OilGas.Seismic.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Geology\OilGas.Geology.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Process\OilGas.Process.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Refinery\OilGas.Refinery.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Pipeline\OilGas.Pipeline.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.CFD\OilGas.CFD.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.SCADA\OilGas.SCADA.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Historian\OilGas.Historian.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.AssetManagement\OilGas.AssetManagement.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.AI\OilGas.AI.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.DigitalTwin\OilGas.DigitalTwin.csproj" />
+  </ItemGroup>
+</Project>

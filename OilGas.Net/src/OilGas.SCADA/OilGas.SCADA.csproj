@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.SCADA</RootNamespace>
+    <Description>OilGas.Net SCADA: tag database, ISA-18.2 alarm engine, scanner, Modbus TCP/RTU, MQTT 3.1.1 + Sparkplug-style topics, DNP3 codec, OPC UA abstraction and a simulated oilfield driver.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

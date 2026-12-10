@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.FlowAssurance</RootNamespace>
+    <Description>OilGas.Net flow assurance: hydrate curves and inhibitor dosing, wax appearance and deposition, asphaltene screening, Taitel-Dukler flow regimes, severe slugging, slug catcher sizing, API RP 14E erosional velocity and de Waard-Milliams CO2 corrosion.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+    <ProjectReference Include="..\OilGas.Physics\OilGas.Physics.csproj" />
+    <ProjectReference Include="..\OilGas.Thermo\OilGas.Thermo.csproj" />
+  </ItemGroup>
+</Project>

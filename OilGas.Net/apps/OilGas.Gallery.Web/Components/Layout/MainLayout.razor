@@ -1,0 +1,43 @@
+﻿@inherits LayoutComponentBase
+@inject NavigationManager Nav
+
+<div class="shell">
+    <nav class="rail @(_open ? "open" : "")" aria-label="Gallery">
+        <a class="rail-brand" href="">
+            <img src="img/icon.png" alt="" />
+            <div><strong>OilGas.Net</strong><span>Gallery · v@(OilGasInfo.Version)</span></div>
+        </a>
+        <button class="btn ghost" style="margin:0 16px 8px;display:none" id="rail-toggle" @onclick="() => _open = !_open">Menu</button>
+        <div class="column">
+            @foreach (var s in Catalog.Strata)
+            {
+                <div class="stratum @s.Litho">
+                    <span class="stratum-label">@s.Depth</span>
+                    <div class="stratum-band">
+                        <div class="stratum-name">@s.Name</div>
+                        @if (s.Stratum == Stratum.Surface)
+                        {
+                            <NavLink class="nav" href="live">Live field (SCADA)</NavLink>
+                            <NavLink class="nav" href="copilot">Engineering copilot</NavLink>
+                        }
+                        @foreach (var d in Catalog.In(s.Stratum))
+                        {
+                            <NavLink class="nav" href="@($"demo/{d.Slug}")">@d.Title</NavLink>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+        <div class="rail-foot">
+            @OilGasInfo.CreditEn<br />
+            <span lang="id">@OilGasInfo.CreditId</span>
+        </div>
+    </nav>
+    <main class="main">
+        @Body
+    </main>
+</div>
+
+@code {
+    private bool _open;
+}

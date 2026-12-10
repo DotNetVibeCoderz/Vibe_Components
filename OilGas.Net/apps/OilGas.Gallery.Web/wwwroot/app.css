@@ -1,0 +1,211 @@
+/* OilGas.Net Gallery — ISA-101 high-performance HMI inspired design system.
+   Neutral console greys; colour is reserved for meaning (amber = attention/selection, red = critical,
+   process blue-grey = normal flow). Made by Gravicode Studios, led by Kang Fadhil. */
+
+:root {
+  --console: #D3D7D5;      /* main background — HMI console grey */
+  --panel: #E8EBE9;        /* raised faceplates */
+  --panel-sunk: #C6CBC9;   /* inset wells / input fields */
+  --ink: #1D2326;          /* primary text */
+  --graphite: #59646A;     /* secondary text, rules */
+  --process: #3D5D6C;      /* normal process lines, links */
+  --amber: #E39B12;        /* attention, selection, focus */
+  --alarm: #C3122C;        /* critical only */
+  --ok: #2F7D4F;           /* running / within limits */
+  --screen: #0E1A1F;       /* embedded monitors (3D, live trends) */
+
+  --f-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --f-body: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --f-mono: 'IBM Plex Mono', 'Cascadia Mono', Consolas, monospace;
+
+  --rail-w: 248px;
+  --r: 3px;
+  --shadow: 0 1px 0 #fff8 inset, 0 1px 2px #0002;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--console);
+  color: var(--ink);
+  font: 15px/1.55 var(--f-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--process); }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+h1, h2, h3 { font-family: var(--f-display); font-weight: 600; letter-spacing: .01em; line-height: 1.05; margin: 0; }
+h1 { font-size: clamp(2.4rem, 4.2vw, 3.6rem); text-transform: uppercase; }
+h2 { font-size: 1.7rem; text-transform: uppercase; }
+h3 { font-size: 1.15rem; text-transform: uppercase; letter-spacing: .04em; }
+
+.mono, code, pre, .tag { font-family: var(--f-mono); }
+
+/* Equipment-tag eyebrow, e.g. "WL-110 · PETROPHYSICS" — tags encode module + use case number. */
+.tag {
+  display: inline-flex; gap: .5em; align-items: center;
+  font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--graphite);
+}
+.tag b { color: var(--ink); background: var(--panel); border: 1px solid var(--graphite); padding: 0 .4em; border-radius: 2px; font-weight: 600; }
+
+/* ---------- Shell ---------- */
+.shell { display: grid; grid-template-columns: var(--rail-w) 1fr; min-height: 100vh; }
+.main { padding: 28px clamp(16px, 3vw, 44px) 64px; min-width: 0; }
+
+/* ---------- Depth rail (signature) ----------
+   Navigation drawn as a stratigraphic column: surface facilities at the top, the subsurface below.
+   Band heights/colours follow the lithology each domain lives in. */
+.rail {
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  background: var(--panel); border-right: 1px solid #0002;
+  display: flex; flex-direction: column;
+}
+.rail-brand { display: flex; gap: 10px; align-items: center; padding: 16px 16px 12px; text-decoration: none; color: var(--ink); }
+.rail-brand img { width: 34px; height: 34px; border-radius: 7px; }
+.rail-brand strong { font-family: var(--f-display); font-size: 1.35rem; letter-spacing: .02em; display: block; line-height: 1; }
+.rail-brand span { font-size: .7rem; color: var(--graphite); }
+
+.column { position: relative; flex: 1; margin: 6px 0 0; padding-left: 46px; }
+.column::before { /* depth ruler */
+  content: ""; position: absolute; left: 30px; top: 0; bottom: 0; width: 1px; background: var(--graphite);
+}
+.stratum { position: relative; }
+.stratum-label {
+  position: absolute; left: -46px; width: 26px; top: 8px;
+  font: 600 .62rem/1 var(--f-mono); color: var(--graphite); text-align: right;
+}
+.stratum-band {
+  border-left: 8px solid var(--band, #bbb);
+  padding: 6px 10px 8px 10px;
+  background-image: var(--litho, none);
+}
+.stratum-name { font: 600 .72rem/1.2 var(--f-mono); letter-spacing: .1em; text-transform: uppercase; color: var(--graphite); margin: 2px 0 4px; }
+.rail a.nav {
+  display: block; padding: 3px 8px; margin: 1px 0; border-radius: var(--r);
+  color: var(--ink); text-decoration: none; font-size: .86rem;
+}
+.rail a.nav:hover { background: var(--panel-sunk); }
+.rail a.nav.active { background: var(--ink); color: #fff; box-shadow: inset 3px 0 0 var(--amber); }
+.rail-foot { padding: 12px 16px 16px; font-size: .7rem; color: var(--graphite); border-top: 1px solid #0001; }
+
+/* lithology fills (subtle, printed-log style) */
+.litho-surface { --band: #8A9AA1; }
+.litho-midstream { --band: #9C8C6C; }
+.litho-downstream { --band: #7E7468; }
+.litho-shale { --band: #6F7B6A; --litho: repeating-linear-gradient(0deg, transparent 0 7px, #0000000d 7px 8px); }
+.litho-sand { --band: #C9A54B; --litho: radial-gradient(#0000001a 1px, transparent 1.4px) 0 0 / 7px 7px; }
+.litho-carbonate { --band: #8DA2B0; --litho: linear-gradient(90deg, #0000000d 1px, transparent 1px) 0 0 / 14px 9px, linear-gradient(0deg, #0000000d 1px, transparent 1px) 0 0 / 14px 9px; }
+.litho-basement { --band: #5C4E58; --litho: repeating-linear-gradient(45deg, transparent 0 6px, #0000000f 6px 7px); }
+
+/* ---------- Page header ---------- */
+.page-head { display: grid; gap: 8px; margin-bottom: 22px; max-width: 980px; }
+.page-head p { margin: 0; color: var(--graphite); max-width: 70ch; }
+
+/* ---------- Faceplates (panels) ---------- */
+.grid { display: grid; gap: 16px; }
+.grid.two { grid-template-columns: minmax(280px, 360px) 1fr; align-items: start; }
+.grid.cols-2 { grid-template-columns: 1fr 1fr; }
+.grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.plate {
+  background: var(--panel); border: 1px solid #00000024; border-radius: var(--r); box-shadow: var(--shadow);
+  padding: 16px; min-width: 0;
+}
+.plate > h3 { margin-bottom: 12px; display: flex; justify-content: space-between; align-items: baseline; }
+.plate > h3 small { font: 500 .72rem var(--f-mono); color: var(--graphite); text-transform: none; letter-spacing: 0; }
+
+/* inputs */
+.field { display: grid; grid-template-columns: 1fr 112px; align-items: center; gap: 8px; margin: 6px 0; font-size: .88rem; }
+.field label { color: var(--ink); }
+.field label small { color: var(--graphite); font-family: var(--f-mono); font-size: .72rem; margin-left: 4px; }
+.field input, .field select, select.input, input.input {
+  width: 100%; font: 500 .9rem var(--f-mono); color: var(--ink); text-align: right;
+  background: var(--panel-sunk); border: 1px solid #0003; border-radius: 2px; padding: 5px 7px;
+  box-shadow: inset 0 1px 2px #0002;
+}
+.field select { text-align: left; }
+.btn {
+  font: 600 .82rem var(--f-body); letter-spacing: .03em; cursor: pointer;
+  background: var(--ink); color: #fff; border: 0; border-radius: var(--r); padding: 8px 14px;
+}
+.btn:hover { background: #000; }
+.btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--graphite); }
+.btn.attention { background: var(--amber); color: var(--ink); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* readouts — HMI style values: number in mono, unit small, limit state via left bar */
+.readouts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.readout { background: var(--panel-sunk); border-radius: 2px; padding: 8px 10px; border-left: 4px solid var(--process); }
+.readout .k { font: 600 .66rem var(--f-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--graphite); }
+.readout .v { font: 600 1.35rem/1.2 var(--f-mono); overflow-wrap: anywhere; }
+.readout .u { font: .74rem var(--f-mono); color: var(--graphite); margin-left: 4px; }
+.readout.warn { border-left-color: var(--amber); }
+.readout.alarm { border-left-color: var(--alarm); background: #f3d9dc; }
+.readout.good { border-left-color: var(--ok); }
+
+/* tables */
+table.data { width: 100%; border-collapse: collapse; font-size: .84rem; }
+table.data th { text-align: left; font: 600 .68rem var(--f-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--graphite); border-bottom: 1px solid var(--graphite); padding: 6px; }
+table.data td { padding: 5px 6px; border-bottom: 1px solid #0000001a; font-family: var(--f-mono); }
+table.data td.num { text-align: right; }
+
+/* chart + 3D monitors */
+.chart svg { display: block; width: 100%; height: auto; border-radius: 2px; }
+.monitor { position: relative; background: var(--screen); border-radius: var(--r); height: 520px; overflow: hidden; box-shadow: inset 0 0 0 1px #000, 0 1px 3px #0003; }
+.monitor .hud { position: absolute; left: 12px; top: 10px; color: #cfdade; font: .72rem var(--f-mono); pointer-events: none; z-index: 2; }
+.og3d-tip { position: absolute; pointer-events: none; opacity: 0; transition: opacity .1s; background: #000c; color: #fff; padding: 3px 7px; font: .72rem var(--f-mono); border-radius: 2px; }
+
+/* code sample */
+details.code { margin-top: 16px; }
+details.code summary { cursor: pointer; font: 600 .78rem var(--f-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--process); }
+pre.code { background: var(--screen); color: #d7e3e6; padding: 14px 16px; border-radius: var(--r); overflow: auto; font-size: .8rem; line-height: 1.5; }
+
+/* alarms list */
+.alarm-row { display: grid; grid-template-columns: 80px 110px 1fr 90px; gap: 8px; font: .8rem var(--f-mono); padding: 4px 6px; border-bottom: 1px solid #0000001a; }
+.alarm-row.p1 { background: #f3d9dc; border-left: 4px solid var(--alarm); }
+.alarm-row.p2 { background: #f7e9c9; border-left: 4px solid var(--amber); }
+.alarm-row.p3 { border-left: 4px solid var(--graphite); }
+
+/* ---------- Home ---------- */
+.hero { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 28px; align-items: stretch; margin-bottom: 30px; }
+.hero h1 span { display: block; color: var(--graphite); font-size: .3em; letter-spacing: .14em; margin-top: 14px; font-family: var(--f-mono); font-weight: 500; }
+.hero p.lead { font-size: 1.08rem; max-width: 56ch; margin: 18px 0 20px; }
+
+/* the hero's well section: the value chain drawn as a borehole through strata */
+.section-well { position: relative; border-radius: var(--r); overflow: hidden; border: 1px solid #0003; background: var(--panel); min-height: 460px; display: grid; }
+.section-well .layer {
+  position: relative; display: grid; grid-template-columns: 70px 1fr auto; align-items: center; gap: 12px;
+  padding: 10px 14px; text-decoration: none; color: var(--ink); border-bottom: 1px solid #0000001f;
+  background-image: var(--litho, none); background-color: var(--fill, transparent);
+  transition: background-color .15s;
+}
+.section-well .layer:hover { background-color: #fff6; }
+.section-well .layer .d { font: 600 .7rem var(--f-mono); color: var(--graphite); }
+.section-well .layer strong { font-family: var(--f-display); font-size: 1.25rem; text-transform: uppercase; letter-spacing: .02em; }
+.section-well .layer em { font-style: normal; font-size: .8rem; color: var(--graphite); display: block; }
+.section-well .layer .n { font: 600 .72rem var(--f-mono); color: var(--graphite); }
+.section-well .bore { position: absolute; left: 50px; top: 0; bottom: 0; width: 6px; background: linear-gradient(var(--ink), var(--ink)) center / 2px 100% no-repeat; pointer-events: none; }
+.section-well .bore::after { content: ""; position: absolute; left: -3px; bottom: 6px; width: 12px; height: 12px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 3px #e39b1240; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.card { display: block; text-decoration: none; color: var(--ink); background: var(--panel); border: 1px solid #00000024; border-radius: var(--r); padding: 14px; box-shadow: var(--shadow); }
+.card:hover { border-color: var(--amber); }
+.card p { margin: 6px 0 0; font-size: .85rem; color: var(--graphite); }
+
+.credit { margin-top: 40px; font-size: .78rem; color: var(--graphite); border-top: 1px solid #0002; padding-top: 12px; }
+
+@media (max-width: 1100px) {
+  .hero, .grid.two, .grid.cols-2, .grid.cols-3 { grid-template-columns: 1fr; }
+}
+@media (max-width: 780px) {
+  .shell { grid-template-columns: 1fr; }
+  .rail { position: static; height: auto; }
+  .column { display: none; }
+  .rail.open .column { display: block; }
+  .monitor { height: 360px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+h1:focus, h1:focus-visible { outline: none; }

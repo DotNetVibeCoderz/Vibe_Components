@@ -1,0 +1,42 @@
+@page "/"
+@implements IDisposable
+
+<header>
+    <span class="tag">FIELD-01</span>
+    <h1>Well A-1 · live</h1>
+</header>
+
+<section class="readouts">
+    <div class="readout"><span class="k">Oil rate</span><span class="v">@_rate.ToString("N0")</span><span class="u">STB/d</span></div>
+    <div class="readout @(_whp > 450 ? "warn" : "")"><span class="k">Wellhead pressure</span><span class="v">@_whp.ToString("N0")</span><span class="u">psia</span></div>
+    <div class="readout"><span class="k">Water cut</span><span class="v">@(_wc.ToString("P1"))</span></div>
+</section>
+
+<section class="plate">@((MarkupString)_svg)</section>
+
+<footer>Built with OilGas.Net — Made by Gravicode Studios, led by Kang Fadhil.</footer>
+
+@code {
+    private readonly List<double> _t = [], _q = [];
+    private double _rate = 1200, _whp = 380, _wc = 0.25;
+    private string _svg = "";
+    private Timer? _timer;
+    private readonly Random _rng = new();
+    private static readonly SvgRenderer Renderer = new(ChartTheme.Hmi);
+
+    protected override void OnInitialized() => _timer = new Timer(_ => InvokeAsync(Tick), null, 0, 1000);
+
+    private void Tick()
+    {
+        _rate = Math.Max(0, _rate * 0.999 + (_rng.NextDouble() - 0.5) * 20);
+        _whp += (_rng.NextDouble() - 0.5) * 8;
+        _wc = Math.Min(0.99, _wc + 0.0005);
+        _t.Add(_t.Count); _q.Add(_rate);
+        if (_t.Count > 120) { _t.RemoveAt(0); _q.RemoveAt(0); }
+        _svg = Renderer.Render(new Chart { Title = "Oil rate trend", XAxis = new Axis("Sample"), YAxis = new Axis("STB/d") }
+            .Add(new Series("Oil rate", _t.ToArray(), _q.ToArray())));
+        StateHasChanged();
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Historian</RootNamespace>
+    <Description>OilGas.Net process historian: in-memory and chunked Gorilla-compressed file storage, deadband and swinging-door compression, interpolated/aggregate/LTTB queries, calculated tags, retention and CSV.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- dotnet new template pack: dotnet pack templates/OilGas.Templates && dotnet new install <nupkg> -->
+  <PropertyGroup>
+    <PackageType>Template</PackageType>
+    <PackageId>OilGas.Templates</PackageId>
+    <Title>OilGas.Net project templates</Title>
+    <Description>dotnet new templates for OilGas.Net: engineering console app (oilgas-console), Blazor HMI dashboard (oilgas-blazor), Avalonia desktop app (oilgas-avalonia) and plugin library (oilgas-plugin).</Description>
+    <PackageTags>dotnet-new;templates;oilgas;petroleum;blazor;avalonia</PackageTags>
+    <IsPackable>true</IsPackable>
+    <IncludeContentInPack>true</IncludeContentInPack>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <ContentTargetFolders>content</ContentTargetFolders>
+    <NoDefaultExcludes>true</NoDefaultExcludes>
+    <NoWarn>$(NoWarn);NU5128</NoWarn>
+    <EnableDefaultItems>false</EnableDefaultItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Content Include="content\**\*" Exclude="content\**\bin\**;content\**\obj\**" />
+  </ItemGroup>
+</Project>

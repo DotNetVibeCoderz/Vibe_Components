@@ -1,0 +1,80 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+OilGas.Net: an open-source .NET 10 + Rust library ecosystem for the oil & gas value chain (24 libraries under `src/`),
+a Rust native engine (`native/oilgas-native`), a Gallery in Blazor and Avalonia, a CLI (`oilgas`), `dotnet new`
+templates, and bilingual docs (EN + ID). The original brief (Indonesian) is `OilGas.Net.txt`, the target design is
+`solution-design.md`, the roadmap is `PLAN.md`, and status is `Progress.md`. Keep `Progress.md` updated when work lands.
+
+## Commands
+```bash
+dotnet build OilGas.Net.slnx                       # also runs `cargo build --release` via OilGas.Interop.Rust (skip: -p:OilGasBuildNative=false)
+dotnet test OilGas.Net.slnx                        # 7 test projects
+dotnet test tests/OilGas.Fluids.Tests --filter "FullyQualifiedName~Thermo"     # single class / subset
+dotnet test tests/OilGas.Gallery.Tests             # runs EVERY Gallery use case with defaults (smoke + sanity)
+cd native/oilgas-native && cargo test --release    # Rust kernel tests
+dotnet run --project apps/OilGas.Gallery.Web       # needs ASPNETCORE_ENVIRONMENT=Development when run with --no-launch-profile (static web assets)
+dotnet run --project apps/OilGas.Gallery.Desktop -- --demo RS-220 [--screenshot out.png]
+dotnet run --project tools/OilGas.Cli -- nodal --pr 3500
+./build/publish-nuget.ps1                          # pack 26 packages to ./artifacts (-Push -ApiKeyFile <path> to publish)
+./build/screenshot.ps1 -Url http://localhost:5199/demo/rs-220 -Out docs/images/x.png   # real-time CDP screenshot
+```
+The SDK is pinned in `global.json` (10.0.401, rollForward latestFeature). Package versions are centrally managed in
+`Directory.Packages.props`: use `<PackageReference>` without a version. `Directory.Build.props` makes everything under
+`src/` packable, AOT-compatible, XML-documented and icon/README-packed.
+
+## Architecture (big picture)
+- **Layering:** every domain library depends only on `OilGas.Core` + `OilGas.Math`, except where a domain dependency is essential:
+  - Production / FlowAssurance → Thermo, Physics
+  - Seismic → Exploration
+  - DigitalTwin → SCADA, Historian, AssetManagement, AI
+- **Native code stays out of domain libraries.** Libraries never reference `OilGas.Interop.Rust`; the Rust engine plugs in through seams:
+  - `IPressureSolver` (Reservoir.Simulation)
+  - `ICfdKernel` (CFD)
+  - `ITransientKernel` (Pipeline)
+
+  See `RustPressureSolver` in `apps/OilGas.Gallery.Shared/Demos/ReservoirDemos.cs`.
+- **Rust engine:** `native/oilgas-native` is a C-ABI `cdylib`. Modules: thermo, seismic, cfd, reservoir, optimizer.
+  - `OilGas.Interop.Rust` binds it with `LibraryImport`, and every wrapper falls back to an identical managed implementation (`NativeEngine.IsAvailable`).
+  - Adding a kernel needs four pieces: the Rust fn, a Rust test, `NativeMethods` + a wrapper with fallback, and a parity test in `tests/OilGas.Core.Tests/NativeInteropTests.cs`.
+- **Gallery:** each use case is a `Demo` subclass in `apps/OilGas.Gallery.Shared/Demos`, registered in `DemoRegistry.cs`.
+  - A `Demo` returns a `DemoResult` (readouts, `Chart`/`Heatmap`/`LogLayout` from OilGas.Visualization, tables, `Scene3D`) plus sample code.
+  - Web renders charts with `SvgRenderer` and 3D with `wwwroot/js/oilgas-three.js` (bundled Three.js 0.170). It runs demos with `Task.Run` + `Demo.RunCached`, so the prerender and interactive passes share one computation.
+  - Desktop renders charts with Svg.Skia and 3D with ThreeNet (`ThreeNetSceneBuilder`; colours converted sRGB→linear; the camera is set explicitly via `OrbitController`).
+  - `LiveField` wraps `DigitalTwin.DemoOilfield` for the live dashboards.
+- **Digital oilfield chain:** `IScadaDriver` → `ScadaScanner` → `TagDatabase` → `AlarmEngine` (ISA-18.2, `EventBus`) → `ProcessHistorian` → `DigitalTwinEngine` (KPIs, anomaly detectors from OilGas.AI) → `WorkOrderManager`.
+
+## Gotchas
+- **Namespace collisions:**
+  - Never create a namespace `OilGas.Math`: the Math package uses namespace `OilGas.Numerics`, because `OilGas.Math` would shadow `System.Math`.
+  - The historian class is `ProcessHistorian` and its codecs live in `OilGas.Historian.Codecs`.
+  - The process stream type is `MaterialStream`.
+- **Unit conventions:** upstream APIs use oilfield units with the unit in the parameter name (`pressurePsia`, `temperatureF`); Process/Refinery/Pipeline/CFD use SI (kPa, K).
+- **Simulator OOIP:** `BlackOilSimulator.OilInPlaceStb` is the *current* oil in place; capture it before `Run` to get OOIP.
+- **Gallery KPIs:** DigitalTwin KPIs are already in % where the unit is `%`.
+- **LLM copilot configuration:** reads `OILGAS_LLM_API_KEY`, `OILGAS_LLM_BASE_URL` and `OILGAS_LLM_MODEL`.
+  - Azure (`*.azure.com`) automatically gets an `api-key` header.
+  - Reasoning models (`gpt-5*`, `o1/o3/o4`) get no temperature and use `max_completion_tokens`.
+  - `CopilotTools.CreateDefault()` registers all tools, falling back to synthetic-trained models.
+- **Running apps lock their binaries:** stop `OilGas.Gallery.Web` before rebuilding, or the build fails copying DLLs.
+- **Headless screenshots:** `msedge --screenshot --virtual-time-budget` breaks Blazor Server (SignalR timeouts) and misses async/WebGL frames. Use `build/screenshot.ps1`.
+
+## Required by the brief (keep these true)
+- **Credit:** "Made by Gravicode Studios, led by Kang Fadhil" / "Dibuat oleh Gravicode Studios dipimpin oleh Kang Fadhil" appears in the docs and in both apps (`OilGasInfo.CreditEn` / `CreditId`).
+- **Bilingual docs:** every module has `docs/en/modules/X.md` and `docs/id/modules/X.md`, ending with the credit line.
+- **Gallery design:** UI work uses the `frontend-design` skill. The Gallery follows the ISA-101 HMI tokens in `wwwroot/app.css` and `ChartTheme.Hmi`.
+- **Credentials:** they live outside the repo; never copy their contents into the repo, docs or logs.
+  - NuGet key: `C:\Users\mifma\Documents\CodeSandbox\PackageCredentials.txt` (used only via `publish-nuget.ps1 -ApiKeyFile`)
+  - LLM keys: `C:\Users\mifma\Documents\CodeSandbox\testkey.txt`
+  - Hugging Face token: `C:\Users\mifma\Documents\CodeSandbox\HFToken.txt`
+- **Supporting libraries:** prefer the DotNetVibeCoderz libraries (ThreeNet, RLNet, Visual.Net, GravicodeScience, HF.Net, GDAL.Net, GeoPandas.Net, Cesium.Net, IoTComNet) when a new integration needs them. URLs are in `OilGas.Net.txt`.
+
+## Monorepo & release
+This folder lives in the `DotNetVibeCoderz/Vibe_Components` monorepo. CI/CD is `../.github/workflows/oilgas-net.yml`:
+- it builds the Rust engine for win-x64, linux-x64, linux-arm64, osx-arm64 and osx-x64;
+- it places those binaries in `native/runtimes/<rid>/native/`, which `OilGas.Interop.Rust.csproj` packs, and the folder is gitignored;
+- it builds, tests and packs everything.
+
+To release, bump the version, then push a tag `oilgas-net-vX.Y.Z`; the workflow publishes to NuGet with the `NUGET_API_KEY` repository secret. The original brief `OilGas.Net.txt` is excluded through `.git/info/exclude`.

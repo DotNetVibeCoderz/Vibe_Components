@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Physics</RootNamespace>
+    <Description>OilGas.Net physics: dimensionless numbers, Darcy friction factors (Colebrook, Swamee-Jain, Chen), water and brine properties, pipe heat transfer, hydrostatics and ideal-gas helpers.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

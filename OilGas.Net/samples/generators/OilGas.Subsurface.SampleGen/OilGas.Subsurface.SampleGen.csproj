@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\OilGas.WellLog\OilGas.WellLog.csproj" />
+    <ProjectReference Include="..\..\..\src\OilGas.Exploration\OilGas.Exploration.csproj" />
+    <ProjectReference Include="..\..\..\src\OilGas.Seismic\OilGas.Seismic.csproj" />
+  </ItemGroup>
+</Project>

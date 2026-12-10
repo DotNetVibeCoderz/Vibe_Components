@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Exploration</RootNamespace>
+    <Description>OilGas.Net exploration data I/O: high-performance SEG-Y rev1/rev2 reader and writer (IBM/IEEE/integer formats, 3D geometry scan), SEG-D header reader, seismic volume cube and survey geometry transforms.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

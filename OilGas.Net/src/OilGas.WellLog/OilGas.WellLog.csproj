@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.WellLog</RootNamespace>
+    <Description>OilGas.Net well logs: LAS 2.0/3.0 reader and writer, DLIS (RP66 v1) reader, and a complete petrophysical interpretation toolkit (Vsh, porosity, Archie/Simandoux/Indonesia saturation, permeability, net pay).</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

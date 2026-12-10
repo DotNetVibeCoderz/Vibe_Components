@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Visualization</RootNamespace>
+    <Description>OilGas.Net visualization: dependency-free SVG charts (line, scatter, area, bar, heatmap, well-log tracks, crossplots, seismic wiggle/variable-density), scientific colormaps and a 3D scene model (wells, surfaces, grids, pipelines) exportable to Three.js JSON for web and ThreeNet on desktop.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

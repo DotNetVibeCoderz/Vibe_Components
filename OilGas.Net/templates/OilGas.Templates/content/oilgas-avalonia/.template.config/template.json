@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Gravicode Studios (Kang Fadhil)",
+  "classifications": [ "OilGas", "Desktop", "Avalonia" ],
+  "identity": "OilGas.Templates.Avalonia",
+  "name": "OilGas.Net Avalonia Desktop App",
+  "description": "An Avalonia desktop app with an HMI-styled layout that runs an OilGas.Net nodal analysis and shows the chart.",
+  "shortName": "oilgas-avalonia",
+  "sourceName": "OilGasAvalonia1",
+  "preferNameDirectory": true,
+  "tags": { "language": "C#", "type": "project" }
+}

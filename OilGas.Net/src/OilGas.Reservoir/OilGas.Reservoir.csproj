@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Reservoir</RootNamespace>
+    <Description>Reservoir engineering: volumetrics, material balance, aquifers, well testing, Buckley-Leverett, IMPES black-oil simulator, EOR screening, thermal and history matching.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

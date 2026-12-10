@@ -1,0 +1,65 @@
+﻿@page "/"
+
+<PageTitle>OilGas.Net Gallery</PageTitle>
+
+<section class="hero">
+    <div>
+        <div class="tag"><b>OG-000</b> .NET 10 + Rust · open source</div>
+        <h1 style="margin-top:12px">From wellhead to reservoir,<br />in one .NET library
+            <span>Upstream · midstream · downstream · digital oilfield</span>
+        </h1>
+        <p class="lead">
+            OilGas.Net brings petrophysics, PVT, nodal analysis, reservoir simulation, drilling engineering, pipelines,
+            refineries and live SCADA into one typed C# API, with a Rust engine for the heavy numerics.
+            Every use case in this Gallery runs live on the library. Change the inputs and copy the code.
+        </p>
+        <p lang="id" style="color:var(--graphite);max-width:60ch;margin-top:-6px">
+            Setiap use case di galeri ini berjalan langsung di atas library: ubah input dan salin kodenya.
+        </p>
+        <div class="row">
+            <a class="btn attention" href="live" style="text-decoration:none">Open the live field</a>
+            <a class="btn ghost" href="@(Catalog.Demos.FirstOrDefault()?.Slug is { } firstSlug ? $"demo/{firstSlug}" : "")" style="text-decoration:none">Browse use cases</a>
+        </div>
+        <div class="readouts" style="margin-top:26px;max-width:560px">
+            <div class="readout"><div class="k">Use cases</div><span class="v">@Catalog.Demos.Count</span></div>
+            <div class="readout"><div class="k">Libraries</div><span class="v">25</span></div>
+            <div class="readout @(OilGas.Interop.Rust.NativeEngine.IsAvailable ? "good" : "warn")"><div class="k">Rust engine</div><span class="v" style="font-size:1rem">@(OilGas.Interop.Rust.NativeEngine.IsAvailable ? "loaded" : "managed")</span></div>
+        </div>
+    </div>
+
+    @* The signature: the value chain drawn as a borehole through the strata. *@
+    <div class="section-well" role="list" aria-label="Value chain from surface to basement">
+        <div class="bore" aria-hidden="true"></div>
+        @foreach (var s in Catalog.Strata)
+        {
+            var first = Catalog.In(s.Stratum).FirstOrDefault();
+            var href = s.Stratum == Stratum.Surface ? "live" : first is null ? "" : $"demo/{first.Slug}";
+            <a role="listitem" class="layer @s.Litho" style="--fill:color-mix(in srgb, var(--band) 22%, transparent)" href="@href">
+                <span class="d">@s.Depth m</span>
+                <span><strong>@s.Name</strong><em>@s.Description</em></span>
+                <span class="n">@Catalog.In(s.Stratum).Count() cases</span>
+            </a>
+        }
+    </div>
+</section>
+
+@foreach (var s in Catalog.Strata)
+{
+    var demos = Catalog.In(s.Stratum).ToList();
+    if (demos.Count == 0) continue;
+    <section style="margin-top:26px">
+        <div class="tag" style="margin-bottom:10px"><b>@s.Depth m</b> @s.Name · <span lang="id">@s.NameId</span></div>
+        <div class="cards">
+            @foreach (var d in demos)
+            {
+                <a class="card" href="@($"demo/{d.Slug}")">
+                    <div class="tag"><b>@d.Tag</b> @d.Module</div>
+                    <h3 style="margin-top:8px">@d.Title</h3>
+                    <p>@d.Summary</p>
+                </a>
+            }
+        </div>
+    </section>
+}
+
+<p class="credit">@OilGasInfo.Name v@(OilGasInfo.Version) — @OilGasInfo.CreditEn · <span lang="id">@OilGasInfo.CreditId</span></p>

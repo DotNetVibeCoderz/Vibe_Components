@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>OilGas.Thermo</RootNamespace>
+    <Description>OilGas.Net thermodynamics: component database, C7+ characterization, Peng-Robinson/SRK cubic EOS, Rachford-Rice and two-phase PT flash, saturation pressures, and black-oil PVT correlations.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\OilGas.Math\OilGas.Math.csproj" />
+  </ItemGroup>
+</Project>

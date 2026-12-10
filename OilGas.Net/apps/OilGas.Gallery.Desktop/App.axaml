@@ -1,0 +1,51 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="OilGas.Gallery.Desktop.App"
+             RequestedThemeVariant="Light">
+    <Application.Resources>
+        <!-- ISA-101 HMI tokens (same as the web Gallery) -->
+        <Color x:Key="Console">#D3D7D5</Color>
+        <Color x:Key="PanelColor">#E8EBE9</Color>
+        <Color x:Key="PanelSunk">#C6CBC9</Color>
+        <Color x:Key="Ink">#1D2326</Color>
+        <Color x:Key="Graphite">#59646A</Color>
+        <Color x:Key="Process">#3D5D6C</Color>
+        <Color x:Key="Amber">#E39B12</Color>
+        <Color x:Key="Alarm">#C3122C</Color>
+        <Color x:Key="Ok">#2F7D4F</Color>
+        <Color x:Key="Screen">#0E1A1F</Color>
+    </Application.Resources>
+    <Application.Styles>
+        <FluentTheme />
+        <Style Selector="TextBlock.mono">
+            <Setter Property="FontFamily" Value="IBM Plex Mono, Cascadia Mono, Consolas" />
+        </Style>
+        <Style Selector="TextBlock.display">
+            <Setter Property="FontFamily" Value="Barlow Condensed, Bahnschrift, Arial Narrow" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Border.plate">
+            <Setter Property="Background" Value="{StaticResource PanelColor}" />
+            <Setter Property="BorderBrush" Value="#24000000" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Padding" Value="14" />
+        </Style>
+        <Style Selector="Button.attention">
+            <Setter Property="Background" Value="{StaticResource Amber}" />
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.nav">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="8,3" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+        <Style Selector="Button.nav.active">
+            <Setter Property="Background" Value="{StaticResource Ink}" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+    </Application.Styles>
+</Application>

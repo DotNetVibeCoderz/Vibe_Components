@@ -1,0 +1,20 @@
+[package]
+name = "oilgas-native"
+version = "1.0.0"
+edition = "2021"
+authors = ["Gravicode Studios (Kang Fadhil)"]
+description = "OilGas.Net native performance engine (Thermo, Seismic, Reservoir, CFD, Optimizer) exposed over a C ABI for .NET P/Invoke."
+license = "MIT"
+
+[lib]
+name = "oilgas_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true

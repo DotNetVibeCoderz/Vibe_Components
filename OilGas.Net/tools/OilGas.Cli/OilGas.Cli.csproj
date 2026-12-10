@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>oilgas</AssemblyName>
+    <RootNamespace>OilGas.Cli</RootNamespace>
+    <IsPackable>true</IsPackable>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>oilgas</ToolCommandName>
+    <PackageId>OilGas.Cli</PackageId>
+    <Description>oilgas — the OilGas.Net command-line tool: units, PVT, nodal analysis, decline curves, LAS/SEG-Y inspection, well trajectories, pipeline hydraulics and native engine benchmarks from your terminal.</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OilGas.Core\OilGas.Core.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Math\OilGas.Math.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Interop.Rust\OilGas.Interop.Rust.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Visualization\OilGas.Visualization.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Thermo\OilGas.Thermo.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Production\OilGas.Production.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.FlowAssurance\OilGas.FlowAssurance.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Drilling\OilGas.Drilling.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Reservoir\OilGas.Reservoir.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.WellLog\OilGas.WellLog.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Exploration\OilGas.Exploration.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Pipeline\OilGas.Pipeline.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.Refinery\OilGas.Refinery.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.DigitalTwin\OilGas.DigitalTwin.csproj" />
+    <ProjectReference Include="..\..\src\OilGas.AI\OilGas.AI.csproj" />
+  </ItemGroup>
+</Project>
